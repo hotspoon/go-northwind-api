@@ -30,6 +30,9 @@ func Register(e *gin.Engine, d Deps) {
 	employeeRepo := &repositories.EmployeeRepository{DB: d.DB}
 	employeeHandler := &handlers.EmployeeHandler{Repo: employeeRepo}
 
+	shipperRepo := &repositories.ShipperRepository{DB: d.DB}
+	shipperHandler := &handlers.ShipperHandler{Repo: shipperRepo}
+
 	// Swagger (only non-prod)
 	RegisterSwagger(e, d.Config)
 
@@ -47,4 +50,5 @@ func Register(e *gin.Engine, d Deps) {
 	// Feature groups
 	RegisterCustomerRoutes(protected, customerHandler)
 	RegisterEmployeeRoutes(protected, employeeHandler)
+	RegisterShipperRoutes(protected, shipperHandler)
 }
