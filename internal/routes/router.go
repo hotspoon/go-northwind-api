@@ -36,6 +36,15 @@ func Register(e *gin.Engine, d Deps) {
 	productRepo := &repositories.ProductRepository{DB: d.DB}
 	productHandler := &handlers.ProductHandler{Repo: productRepo}
 
+	categoryRepo := &repositories.CategoryRepository{DB: d.DB}
+	categoryHandler := &handlers.CategoryHandler{Repo: categoryRepo}
+
+	supplierRepo := &repositories.SupplierRepository{DB: d.DB}
+	supplierHandler := &handlers.SupplierHandler{Repo: supplierRepo}
+
+	orderRepo := &repositories.OrderRepository{DB: d.DB}
+	orderHandler := &handlers.OrderHandler{Repo: orderRepo}
+
 	// Swagger (only non-prod)
 	RegisterSwagger(e, d.Config)
 
@@ -55,4 +64,7 @@ func Register(e *gin.Engine, d Deps) {
 	RegisterEmployeeRoutes(protected, employeeHandler)
 	RegisterShipperRoutes(protected, shipperHandler)
 	RegisterProductRoutes(protected, productHandler)
+	RegisterCategoryRoutes(protected, categoryHandler)
+	RegisterSupplierRoutes(protected, supplierHandler)
+	RegisterOrderRoutes(protected, orderHandler)
 }
