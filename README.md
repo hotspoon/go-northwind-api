@@ -62,12 +62,20 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
    go mod tidy
    ```
 
-4. **Generate Swagger docs:**
+4. **Run migrations to a separate development DB (recommended):**
+   ```sh
+   go run ./cmd/migrate -db ./tmp/dev-migrations.db -dir ./migrations
+   ```
+
+   > By default, the runner refuses to run against `northwind.db` unless
+   > you explicitly pass `-allow-northwind`.
+
+5. **Generate Swagger docs:**
    ```sh
    swag init -g main.go -o ./docs
    ```
 
-5. **Run the server:**
+6. **Run the server:**
    ```sh
    go run main.go
    # or with live reload (requires air)
