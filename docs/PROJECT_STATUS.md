@@ -19,13 +19,14 @@ Terakhir diperbarui: 11 November 2026.
 - Runner migrasi SQLite sudah ditambahkan (`cmd/migrate`, `internal/migrations`) dengan tabel `SchemaMigrations` dibuat oleh runner, bukan oleh file migrasi bernomor.
 - Aturan runner: baca file migrasi berdasarkan versi, transaksi per migrasi + pencatatan versi, skip migrasi yang sudah ada, dan tolak perubahan checksum migrasi lama.
 - Sudah ada uji unit dasar untuk runner migrasi (`internal/migrations/runner_test.go`), tetapi belum diverifikasi dengan eksekusi test di lingkungan ini.
+- Dokumen rancangan database MVP sudah ditambahkan di `docs/DB_DESIGN_MVP.md` mencakup tabel, relasi, constraint, validasi, dan strategi data legacy Northwind.
 
 ## Langkah berikutnya
 
-1. Rancang skema target dan strategi migrasi dari Northwind: akun/sesi, status dan snapshot pesanan, reservasi/mutasi, penerimaan/penyesuaian, audit.
-2. Jalankan dan verifikasi runner migrasi pada database pengembangan terpisah (`tmp/dev-migrations.db`), bukan `northwind.db`.
-3. Tentukan perlakuan data demo dan uang lama; jangan otomatis menandai histori sebagai Completed.
-4. Lanjut implementasi akun/role dan master data sesuai urutan bagian 12 FRD.
+1. Turunkan `docs/DB_DESIGN_MVP.md` menjadi file migrasi SQL bernomor (`002+`) pada database pengembangan terpisah.
+2. Jalankan dan verifikasi runner migrasi pada `tmp/dev-migrations.db`, termasuk skenario skip dan checksum mismatch.
+3. Implementasikan login/refresh/logout serta enforcement role dan ownership sesuai FRD.
+4. Lanjut service transaksi pesanan/stok atomik (confirm, ship, cancel, complete) berbasis tabel baru.
 
 ## Catatan working tree
 
@@ -34,5 +35,5 @@ Terakhir diperbarui: 11 November 2026.
 
 ## Verifikasi terakhir
 
-- Struktur kode runner migrasi dan dokumentasi diperiksa terhadap kebutuhan FRD tahap skema/migrasi.
+- Dokumen `docs/DB_DESIGN_MVP.md` diperiksa terhadap FRD v1.0 untuk cakupan akun/sesi, pesanan, stok, penerimaan/penyesuaian, audit, dan strategi legacy.
 - Tes Go, `go vet`, dan eksekusi CLI migrasi belum dijalankan di lingkungan ini karena terminal WSL sandbox tidak tersedia.
