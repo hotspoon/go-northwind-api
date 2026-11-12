@@ -20,11 +20,12 @@ Terakhir diperbarui: 11 November 2026.
 - Aturan runner: baca file migrasi berdasarkan versi, transaksi per migrasi + pencatatan versi, skip migrasi yang sudah ada, dan tolak perubahan checksum migrasi lama.
 - Sudah ada uji unit dasar untuk runner migrasi (`internal/migrations/runner_test.go`), tetapi belum diverifikasi dengan eksekusi test di lingkungan ini.
 - Dokumen rancangan database MVP sudah ditambahkan di `docs/DB_DESIGN_MVP.md` mencakup tabel, relasi, constraint, validasi, dan strategi data legacy Northwind.
+- Migrasi SQL bernomor `002` sampai `007` sudah ditambahkan untuk akun/sesi, pesanan baru, inventory, penerimaan/penyesuaian stok, audit/idempotensi, dan seed saldo awal stok dari `Products.UnitsInStock`.
 
 ## Langkah berikutnya
 
-1. Turunkan `docs/DB_DESIGN_MVP.md` menjadi file migrasi SQL bernomor (`002+`) pada database pengembangan terpisah.
-2. Jalankan dan verifikasi runner migrasi pada `tmp/dev-migrations.db`, termasuk skenario skip dan checksum mismatch.
+1. Jalankan dan verifikasi runner migrasi pada `tmp/dev-migrations.db`, termasuk skenario skip dan checksum mismatch.
+2. Validasi manual constraint penting pada skema baru (transisi status, lock item non-draft, dan batas stok fisik/reservasi).
 3. Implementasikan login/refresh/logout serta enforcement role dan ownership sesuai FRD.
 4. Lanjut service transaksi pesanan/stok atomik (confirm, ship, cancel, complete) berbasis tabel baru.
 
@@ -35,5 +36,6 @@ Terakhir diperbarui: 11 November 2026.
 
 ## Verifikasi terakhir
 
-- Dokumen `docs/DB_DESIGN_MVP.md` diperiksa terhadap FRD v1.0 untuk cakupan akun/sesi, pesanan, stok, penerimaan/penyesuaian, audit, dan strategi legacy.
+- Dokumen `docs/DB_DESIGN_MVP.md` diturunkan menjadi migrasi SQL `002`–`007` di direktori `migrations`.
+- Diagnostics proyek berhasil direfresh; ada warning existing di `internal/repositories/report_repo.go` (4 warning), tidak terkait perubahan migrasi.
 - Tes Go, `go vet`, dan eksekusi CLI migrasi belum dijalankan di lingkungan ini karena terminal WSL sandbox tidak tersedia.
