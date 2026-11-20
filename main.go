@@ -61,8 +61,9 @@ func main() {
 
 	// Register versioned routes (+ swagger non-prod, + auth gate inside)
 	routes.Register(engine, routes.Deps{
-		DB:     db,
-		Config: cfg,
+		DB:        db,
+		Config:    cfg,
+		JWTSecret: cfg.JWTSecret,
 	})
 
 	// 4) HTTP server

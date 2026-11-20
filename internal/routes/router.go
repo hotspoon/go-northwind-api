@@ -18,8 +18,9 @@ type ConfigView interface {
 }
 
 type Deps struct {
-	DB     *sql.DB
-	Config ConfigView
+	DB        *sql.DB
+	Config    ConfigView
+	JWTSecret string
 }
 
 func Register(e *gin.Engine, d Deps) {
@@ -56,6 +57,15 @@ func Register(e *gin.Engine, d Deps) {
 
 	// Versioned API group
 	api := e.Group("/api/" + d.Config.APIVer())
+	authHandler := &handlers.AuthHandler{
+		Users:     &repositories.UserRepository{DB: d.DB},
+		JWTSecret: []byte(d.JWTSecret),
+	}
+
+	api.POST("/auth/login", authHandler.Login)
+	api.POST("/auth/refresh", authHandler.Refresh)
+	api.POST("/auth/logout", authHandler.Logout)
+	api.GET("/auth/me", utils.AuthMiddlewareJWT(), authHandler.Me)
 
 	// Protected toggle
 	var protected *gin.RouterGroup
