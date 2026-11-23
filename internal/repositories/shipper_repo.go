@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -18,7 +19,8 @@ func (r *ShipperRepository) GetAllShippers(ctx context.Context) ([]models.Shippe
 		SELECT
 			ShipperID, CompanyName, Phone
 		FROM Shippers
-	`)
+ WHERE (? = 0 OR IsActive=1)
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("failed to query shippers")
 		return nil, fmt.Errorf("error fetching shippers: %w", err)
@@ -47,8 +49,8 @@ func (r *ShipperRepository) GetShipperByID(ctx context.Context, id int) (models.
 		SELECT
 			ShipperID, CompanyName, Phone
 		FROM Shippers
-		WHERE ShipperID = ?
-	`, id).Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone)
+		WHERE ShipperID = ? AND (?=0 OR IsActive=1)
+	`, id, access.SalesScope(ctx)).Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return shipper, fmt.Errorf("shipper with ID %d not found", id)
@@ -86,10 +88,5 @@ func (r *ShipperRepository) UpdateShipper(ctx context.Context, shipper *models.S
 }
 
 func (r *ShipperRepository) DeleteShipper(ctx context.Context, id int) error {
-	_, err := r.DB.ExecContext(ctx, "DELETE FROM Shippers WHERE ShipperID = ?", id)
-	if err != nil {
-		log.Error().Err(err).Msg("Error deleting shipper")
-		return fmt.Errorf("error deleting shipper: %w", err)
-	}
-	return nil
+	return deactivateMaster(ctx, r.DB, "Shippers", "ShipperID", id)
 }

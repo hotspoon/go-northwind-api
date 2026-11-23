@@ -62,13 +62,24 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
    go mod tidy
    ```
 
-4. **Run migrations to a separate development DB (recommended):**
-   ```sh
-   go run ./cmd/migrate -db ./tmp/dev-migrations.db -dir ./migrations
+4. **Siapkan database development dan gunakan path yang sama untuk migrasi dan API:**
+   ```powershell
+   New-Item -ItemType Directory -Force ./tmp | Out-Null
+   if (-not (Test-Path ./tmp/dev-migrations.db)) {
+       Copy-Item -LiteralPath ./northwind.db -Destination ./tmp/dev-migrations.db
+   }
+   $env:DB_PATH = (Resolve-Path ./tmp/dev-migrations.db).Path
+   go run ./cmd/migrate -db $env:DB_PATH -dir ./migrations
    ```
 
-   > By default, the runner refuses to run against `northwind.db` unless
-   > you explicitly pass `-allow-northwind`.
+   Hentikan API sebelum menyalin atau memigrasi database development.
+   Simpan `DB_PATH=./tmp/dev-migrations.db` pada `.env` agar server yang
+   dijalankan dari terminal lain menggunakan database development yang sama.
+   Jangan menimpa database development yang sudah ada. Runner menolak
+   `northwind.db` secara default. Server memeriksa skema saat startup dan
+   berhenti dengan pesan DB_PATH jika tabel/kolom migrasi belum siap.
+   Membuat akun admin pertama dilakukan sesudah migrasi, melalui
+   `cmd/bootstrap-admin -db` dengan path database yang sama.
 
 5. **Generate Swagger docs:**
    ```sh
@@ -84,7 +95,7 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
 
 ## API Documentation
 
-- Swagger UI: [http://localhost:8080/docs/index.html](http://localhost:8080/docs/index.html)
+- Swagger UI: [http://localhost:8080/swagger/index.html](http://localhost:8080/swagger/index.html)
 - Health check: `GET /healthz`
 - Versioned API: `GET /api/v1/...`
 

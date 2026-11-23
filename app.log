@@ -159,3 +159,6 @@
 {"level":"info","time":"2026-11-20T13:46:29+07:00","message":"Shutting down server..."}
 {"level":"info","time":"2026-11-20T13:46:29+07:00","message":"Server exited"}
 {"level":"info","time":"2026-11-20T13:46:52+07:00","message":"Server running at http://:8080 (env=development api=v1)"}
+{"level":"info","time":"2026-11-23T11:35:32+07:00","message":"Server running at http://:8080 (env=development api=v1)"}
+{"level":"error","error":"SQL logic error: no such table: Users (1)","time":"2026-11-23T13:12:02+07:00","message":"failed to look up login account"}
+{"level":"info","time":"2026-11-23T13:54:39+07:00","message":"Server running at http://:8080 (env=development api=v1)"}

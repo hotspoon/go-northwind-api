@@ -93,3 +93,11 @@ type ProductProfitability struct {
 type AverageOrderValue struct {
 	Average float64 `json:"average"`
 }
+
+type CompletedSalesSummary struct {
+	TotalRevenueRp   int64   `json:"total_revenue_rp"`
+	TotalOrders      int64   `json:"total_orders"`
+	TotalCustomers   int64   `json:"total_customers"`
+	FirstCompletedAt *string `json:"first_completed_at"`
+	LastCompletedAt  *string `json:"last_completed_at"`
+}

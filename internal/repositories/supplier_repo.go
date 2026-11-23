@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -29,7 +30,8 @@ func (r *SupplierRepository) GetAllSuppliers(ctx context.Context) ([]models.Supp
 			Fax,
 			HomePage
 		FROM Suppliers
-	`)
+ WHERE (? = 0 OR IsActive=1)
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching suppliers")
 		return nil, fmt.Errorf("error fetching suppliers: %w", err)
@@ -82,8 +84,8 @@ func (r *SupplierRepository) GetSupplierByID(ctx context.Context, id int) (model
 			Fax,
 			HomePage
 		FROM Suppliers
-		WHERE SupplierID = ?
-	`, id).Scan(
+		WHERE SupplierID = ? AND (?=0 OR IsActive=1)
+	`, id, access.SalesScope(ctx)).Scan(
 		&supplier.SupplierID,
 		&supplier.CompanyName,
 		&supplier.ContactName,
@@ -240,18 +242,5 @@ func (r *SupplierRepository) UpdateSupplier(ctx context.Context, s *models.Suppl
 }
 
 func (r *SupplierRepository) DeleteSupplier(ctx context.Context, id int) error {
-	result, err := r.DB.ExecContext(ctx, `DELETE FROM Suppliers WHERE SupplierID = ?`, id)
-	if err != nil {
-		log.Error().Err(err).Int("supplier_id", id).Msg("error deleting supplier")
-		return fmt.Errorf("error deleting supplier: %w", err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int("supplier_id", id).Msg("error fetching rows affected for delete supplier")
-		return fmt.Errorf("error fetching rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("supplier with ID %d not found", id)
-	}
-	return nil
+	return deactivateMaster(ctx, r.DB, "Suppliers", "SupplierID", id)
 }

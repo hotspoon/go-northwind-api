@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"northwind-api/internal/access"
 	"northwind-api/internal/repositories"
 
 	"github.com/gin-gonic/gin"
@@ -46,6 +47,7 @@ func AuthMiddlewareJWT(users *repositories.UserRepository, secret []byte) gin.Ha
 			return
 		}
 		c.Set("user", profile)
+		c.Request = c.Request.WithContext(access.WithPrincipal(c.Request.Context(), access.Principal{ID: profile.ID, Role: profile.Role}))
 		c.Next()
 	}
 }

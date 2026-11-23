@@ -1,6 +1,8 @@
 package models
 
 type Customer struct {
+	SalesUserID  *int64 `json:"sales_user_id"`
+	IsActive     bool   `json:"is_active"`
 	CustomerID   string `json:"customer_id"`
 	CompanyName  string `json:"company_name"`
 	ContactName  string `json:"contact_name"`
