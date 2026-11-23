@@ -67,7 +67,7 @@ func Register(e *gin.Engine, d Deps) {
 	api.POST("/auth/logout", authHandler.Logout)
 	authenticated := middleware.AuthMiddlewareJWT(authHandler.Users, []byte(d.JWTSecret))
 	api.GET("/auth/me", authenticated, authHandler.Me)
-	protected := api.Group("", authenticated)
+	protected := api.Group("", authenticated, middleware.BusinessPolicy(d.DB))
 	userHandler := &handlers.UserHandler{Users: authHandler.Users}
 	users := protected.Group("/users", middleware.RequireAdmin())
 	users.GET("", userHandler.List)

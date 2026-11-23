@@ -35,4 +35,6 @@ Penonaktifan mengisi DisabledAt dan mencabut seluruh refresh session akun dalam 
 
 Menggunakan tabel Users, UserSessions, dan AuditLogs dari migrasi 001, 002, dan 006 yang sudah ada; tidak memerlukan perubahan skema atau perubahan checksum migrasi lama. Database tujuan harus sudah dimigrasi melalui runner sebelum API digunakan.
 
-Role dan kepemilikan khusus endpoint bisnis (produk/pelanggan/pesanan/laporan) masih pekerjaan terpisah. Perubahan ini menyediakan autentikasi akun aktif untuk seluruh endpoint tersebut dan otorisasi khusus admin untuk manajemen akun.
+Jika login mencatat `no such table: Users`, periksa DB_PATH: API dan runner migrasi harus memakai file yang sama. Konfigurasi development memakai `tmp/dev-migrations.db`; jangan membiarkan API memakai default `northwind.db` yang belum dimigrasi. Server kini memeriksa tabel/kolom yang dibutuhkan saat startup, menampilkan path database, dan berhenti sebelum menerima request jika skema belum siap. Setelah mengubah `.env`, jalankan ulang proses API. Nilai DB_PATH yang sudah diatur pada environment terminal lebih diprioritaskan daripada `.env`.
+
+Role dan kepemilikan endpoint bisnis kini dijelaskan di [BUSINESS_ACCESS.md](BUSINESS_ACCESS.md): katalog aktif untuk sales, kepemilikan pelanggan/pesanan, dan ringkasan Completed sesuai scope akun. Endpoint pesanan legacy masih membatasi penulisan ke admin sampai Draft MVP lengkap tersedia. Irisan bisnis tersebut memerlukan migrasi 008 di samping tabel akun/sesi di atas.

@@ -149,14 +149,16 @@ func (h *UserHandler) save(c *gin.Context, create bool) {
 
 func userError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, repositories.ErrInvalidRelation):
+		c.JSON(400, models.ErrorResponse{Error: "invalid relation: account must be active sales; customer/shipper must be active"})
 	case errors.Is(err, sql.ErrNoRows):
-		c.JSON(404, models.ErrorResponse{Error: "user not found"})
+		c.JSON(404, models.ErrorResponse{Error: "not found"})
 	case errors.Is(err, repositories.ErrForbidden):
 		c.JSON(403, models.ErrorResponse{Error: "forbidden"})
 	case errors.Is(err, repositories.ErrUserConflict):
 		c.JSON(409, models.ErrorResponse{Error: "username exists or last active admin would be removed"})
 	default:
-		log.Error().Err(err).Msg("account operation failed")
+		log.Error().Err(err).Msg("business operation failed")
 		c.JSON(500, models.ErrorResponse{Error: "internal server error"})
 	}
 }

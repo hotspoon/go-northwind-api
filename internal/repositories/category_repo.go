@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -34,7 +35,8 @@ func (r *CategoryRepository) GetAllCategories(ctx context.Context) ([]models.Cat
 	rows, err := r.DB.QueryContext(ctx, `
 		SELECT CategoryID, CategoryName, Description
 		FROM Categories
-	`)
+ WHERE (? = 0 OR IsActive=1)
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching categories")
 		return nil, fmt.Errorf("error fetching categories: %w", err)
@@ -62,8 +64,8 @@ func (r *CategoryRepository) GetCategoryByID(ctx context.Context, id int) (model
 	err := r.DB.QueryRowContext(ctx, `
 		SELECT CategoryID, CategoryName, Description
 		FROM Categories
-		WHERE CategoryID = ?
-	`, id).Scan(&category.CategoryID, &category.CategoryName, &category.Description)
+		WHERE CategoryID = ? AND (?=0 OR IsActive=1)
+	`, id, access.SalesScope(ctx)).Scan(&category.CategoryID, &category.CategoryName, &category.Description)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			log.Warn().Int("id", id).Msg("category not found")
@@ -98,19 +100,5 @@ func (r *CategoryRepository) UpdateCategory(ctx context.Context, c *models.Categ
 }
 
 func (r *CategoryRepository) DeleteCategory(ctx context.Context, id int) error {
-	result, err := r.DB.ExecContext(ctx, `DELETE FROM Categories WHERE CategoryID = ?`, id)
-	if err != nil {
-		log.Error().Err(err).Int("id", id).Msg("error deleting category")
-		return fmt.Errorf("error deleting category: %w", err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int("id", id).Msg("error getting rows affected for category delete")
-		return fmt.Errorf("error getting rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		log.Warn().Int("id", id).Msg("no category found to delete")
-		return fmt.Errorf("category not found")
-	}
-	return nil
+	return deactivateMaster(ctx, r.DB, "Categories", "CategoryID", id)
 }

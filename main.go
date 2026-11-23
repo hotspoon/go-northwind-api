@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -35,12 +36,24 @@ func main() {
 
 	// 2) Config & dependencies
 	cfg := config.LoadConfig() // pastikan struct ini punya Env, APIVer, Port, DBPath
+	dbPath, err := filepath.Abs(cfg.DBPath)
+	if err != nil {
+		log.Fatal().Err(err).Msg("gagal menentukan path database")
+	}
+	cfg.DBPath = dbPath
 	db := config.SetupDB(cfg.DBPath)
 	defer func() {
 		if err := db.Close(); err != nil {
 			log.Error().Err(err).Msg("closing DB")
 		}
 	}()
+	checkCtx, cancelCheck := context.WithTimeout(context.Background(), 10*time.Second)
+	err = config.ValidateSchema(checkCtx, db)
+	cancelCheck()
+	if err != nil {
+		log.Fatal().Err(err).Str("db_path", cfg.DBPath).Msg("database belum siap; periksa DB_PATH dan jalankan runner migrasi pada database development yang sama")
+	}
+	log.Info().Str("db_path", cfg.DBPath).Msg("skema database siap")
 
 	logFile, err := logging.InitLogger("app.log")
 	if err != nil {

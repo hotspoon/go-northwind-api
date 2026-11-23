@@ -14,27 +14,31 @@ type CategoryHandler struct {
 }
 
 // @Summary Get all categories
-// @Description Returns a list of all categories
+// @Description Admin/pemilik melihat semua; sales hanya katalog aktif.
 // @Tags Categories
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Success 200 {array} models.Category
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/categories [get]
 func (h *CategoryHandler) GetAll(c *gin.Context) {
 	categories, err := h.Repo.GetAllCategories(c.Request.Context())
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, categories)
 }
 
 // @Summary Get category by ID
-// @Description Returns a single category by ID
+// @Description Sales tidak dapat membaca katalog nonaktif melalui ID langsung.
 // @Tags Categories
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Category ID"
 // @Success 200 {object} models.Category
 // @Failure 404 {object} models.ErrorResponse
@@ -43,18 +47,20 @@ func (h *CategoryHandler) GetOne(c *gin.Context) {
 	id := c.Param("id")
 	category, err := h.Repo.GetCategoryByID(c.Request.Context(), utils.ParseInt(id))
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "not found or invalid request"})
 		return
 	}
 	c.JSON(http.StatusOK, category)
 }
 
 // @Summary Create a new category
-// @Description Creates a new category
+// @Description Khusus admin: membuat master data.
 // @Tags Categories
 // @Accept json
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param category body models.Category true "Category to create"
 // @Success 201 {object} models.SuccessResponse
 // @Failure 500 {object} models.ErrorResponse
@@ -62,13 +68,13 @@ func (h *CategoryHandler) GetOne(c *gin.Context) {
 func (h *CategoryHandler) Create(c *gin.Context) {
 	var category models.Category
 	if err := c.ShouldBindJSON(&category); err != nil {
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "not found or invalid request"})
 		return
 	}
 
 	id, err := h.Repo.CreateCategory(c.Request.Context(), &category)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	category.CategoryID = id
@@ -76,11 +82,13 @@ func (h *CategoryHandler) Create(c *gin.Context) {
 }
 
 // @Summary Update a category
-// @Description Updates an existing category
+// @Description Khusus admin: mengubah master data.
 // @Tags Categories
 // @Accept json
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Category ID"
 // @Param category body models.Category true "Category to update"
 // @Success 200 {object} models.SuccessResponse
@@ -95,17 +103,19 @@ func (h *CategoryHandler) Update(c *gin.Context) {
 	}
 	category.CategoryID = int64(utils.ParseInt(id))
 	if err := h.Repo.UpdateCategory(c.Request.Context(), &category); err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Category updated successfully"})
 }
 
-// @Summary Delete a category
-// @Description Deletes a category by ID
+// @Summary Deactivate a category
+// @Description Khusus admin: menonaktifkan master tanpa menghapus riwayat.
 // @Tags Categories
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Category ID"
 // @Success 200 {object} models.SuccessResponse
 // @Failure 500 {object} models.ErrorResponse
@@ -114,9 +124,9 @@ func (h *CategoryHandler) Delete(c *gin.Context) {
 	id := c.Param("id")
 	err := h.Repo.DeleteCategory(c.Request.Context(), utils.ParseInt(id))
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Category deleted successfully"})
+	c.JSON(http.StatusOK, gin.H{"message": "Category deactivated successfully"})
 }

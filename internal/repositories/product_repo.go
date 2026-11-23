@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -56,7 +57,8 @@ func (r *ProductRepository) GetAllProducts(ctx context.Context) ([]models.Produc
 			ReorderLevel,
 			Discontinued
 		FROM Products
-	`)
+ WHERE (? = 0 OR CAST(COALESCE(Discontinued,0) AS TEXT) IN ('0','false','FALSE',''))
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("failed to query products")
 		return nil, fmt.Errorf("error fetching products: %w", err)
@@ -119,8 +121,8 @@ func (r *ProductRepository) GetProductByID(ctx context.Context, id int) (models.
 			ReorderLevel,
 			Discontinued
 		FROM Products
-		WHERE ProductID = ?
-	`, id).Scan(
+		WHERE ProductID = ? AND (?=0 OR CAST(COALESCE(Discontinued,0) AS TEXT) IN ('0','false','FALSE',''))
+	`, id, access.SalesScope(ctx)).Scan(
 		&p.ProductID,
 		&p.ProductName,
 		&supplierID,
@@ -179,22 +181,7 @@ func (r *ProductRepository) UpdateProduct(ctx context.Context, p *models.Product
 }
 
 func (r *ProductRepository) DeleteProduct(ctx context.Context, id int) error {
-	result, err := r.DB.ExecContext(ctx, `DELETE FROM Products WHERE ProductID = ?`, id)
-	if err != nil {
-		log.Error().Err(err).Int("product_id", id).Msg("error deleting product")
-		return fmt.Errorf("error deleting product: %w", err)
-	}
-	aff, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int("product_id", id).Msg("error fetching rows affected for product delete")
-		return fmt.Errorf("error fetching rows affected: %w", err)
-	}
-	if aff == 0 {
-		log.Warn().Int("product_id", id).Msg("no product found to delete")
-		return fmt.Errorf("no product found with ID %d", id)
-	}
-	log.Info().Int("product_id", id).Msg("product deleted")
-	return nil
+	return deactivateMaster(ctx, r.DB, "Products", "ProductID", id)
 }
 
 // --- Lookup relasi: supplier & category ---
@@ -205,8 +192,8 @@ func (r *ProductRepository) GetSupplierByProductID(ctx context.Context, productI
 		SELECT s.SupplierID, s.CompanyName
 		FROM Products p
 		JOIN Suppliers s ON s.SupplierID = p.SupplierID
-		WHERE p.ProductID = ?
-	`, productID).Scan(&out.SupplierID, &out.CompanyName)
+		WHERE p.ProductID = ? AND (?=0 OR (s.IsActive=1 AND CAST(COALESCE(p.Discontinued,0) AS TEXT) IN ('0','false','FALSE','')))
+	`, productID, access.SalesScope(ctx)).Scan(&out.SupplierID, &out.CompanyName)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return models.ProductSupplier{}, fmt.Errorf("supplier for product %d not found", productID)
@@ -223,8 +210,8 @@ func (r *ProductRepository) GetCategoryByProductID(ctx context.Context, productI
 		SELECT c.CategoryID, c.CategoryName
 		FROM Products p
 		JOIN Categories c ON c.CategoryID = p.CategoryID
-		WHERE p.ProductID = ?
-	`, productID).Scan(&out.CategoryID, &out.CategoryName)
+		WHERE p.ProductID = ? AND (?=0 OR (c.IsActive=1 AND CAST(COALESCE(p.Discontinued,0) AS TEXT) IN ('0','false','FALSE','')))
+	`, productID, access.SalesScope(ctx)).Scan(&out.CategoryID, &out.CategoryName)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return models.ProductCategory{}, fmt.Errorf("category for product %d not found", productID)
