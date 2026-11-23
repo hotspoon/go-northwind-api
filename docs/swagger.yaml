@@ -31,6 +31,17 @@ definitions:
       token_type:
         type: string
     type: object
+  handlers.UserRequest:
+    properties:
+      is_active:
+        type: boolean
+      password:
+        type: string
+      role:
+        type: string
+      username:
+        type: string
+    type: object
   models.AverageOrderValue:
     properties:
       average:
@@ -438,6 +449,17 @@ definitions:
         type: integer
       total_sales:
         type: number
+    type: object
+  repositories.UserProfile:
+    properties:
+      is_active:
+        type: boolean
+      role:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
     type: object
 info:
   contact: {}
@@ -1904,4 +1926,150 @@ paths:
       summary: Get employees by territory ID
       tags:
       - Regions
+  /api/v1/users:
+    get:
+      parameters:
+      - description: Batas 1–100, default 50
+        in: query
+        name: limit
+        type: integer
+      - description: Offset, default 0
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/repositories.UserProfile'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar akun internal (khusus admin)
+      tags:
+      - Users
+    post:
+      consumes:
+      - application/json
+      description: Username, password, dan role wajib. Role admin/sales/owner; password
+        12–72 byte; is_active default true.
+      parameters:
+      - description: Akun baru
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/repositories.UserProfile'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat akun internal (khusus admin)
+      tags:
+      - Users
+  /api/v1/users/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Ubah field yang dikirim. Penonaktifan mencabut refresh session;
+        admin aktif terakhir tidak boleh dinonaktifkan/diturunkan rolenya.
+      parameters:
+      - description: ID akun
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Perubahan akun
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/repositories.UserProfile'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah akun internal (khusus admin)
+      tags:
+      - Users
+securityDefinitions:
+  BearerAuth:
+    description: 'Di Swagger UI cukup tempel access_token; prefix Bearer ditambahkan
+      otomatis. Client lain mengirim Authorization: Bearer <access_token>.'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

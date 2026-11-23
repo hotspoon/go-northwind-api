@@ -2,6 +2,7 @@ package routes_test
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"northwind-api/internal/migrations"
 	"northwind-api/internal/routes"
 	"northwind-api/internal/server"
 
@@ -17,9 +19,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type testConfig struct{}
+type testConfig struct{ environment string }
 
-func (testConfig) Env() string {
+func (c testConfig) Env() string {
+	if c.environment != "" {
+		return c.environment
+	}
 	return "production"
 }
 
@@ -170,12 +175,7 @@ func setupAuthRouter(t *testing.T) authTestRuntime {
 	t.Helper()
 
 	secret := "test-jwt-secret"
-	if err := os.Setenv("JWT_SECRET", secret); err != nil {
-		t.Fatalf("set JWT_SECRET gagal: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = os.Unsetenv("JWT_SECRET")
-	})
+	t.Setenv("JWT_SECRET", "deliberately-different-secret")
 
 	db := openAuthTestDB(t)
 	r := server.NewEngine()
@@ -230,7 +230,7 @@ func openAuthTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 
 	dbPath := filepath.Join(t.TempDir(), "auth-login-test.db")
-	db, err := sql.Open("sqlite", dbPath)
+	db, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatalf("open test db gagal: %v", err)
 	}
@@ -238,38 +238,22 @@ func openAuthTestDB(t *testing.T) *sql.DB {
 		_ = db.Close()
 	})
 
-	_, err = db.Exec(`
-		CREATE TABLE Users (
-			UserID INTEGER PRIMARY KEY AUTOINCREMENT,
-			Username TEXT NOT NULL COLLATE NOCASE UNIQUE,
-			PasswordHash TEXT NOT NULL,
-			Role TEXT NOT NULL,
-			EmployeeID INTEGER,
-			IsActive INTEGER NOT NULL DEFAULT 1,
-			CreatedAt TEXT,
-			UpdatedAt TEXT,
-			DisabledAt TEXT
-		);
-	`)
-	if err != nil {
-		t.Fatalf("create table Users gagal: %v", err)
+	db.SetMaxOpenConns(8)
+	if _, err := db.Exec("PRAGMA foreign_keys=ON; CREATE TABLE Employees(EmployeeID INTEGER PRIMARY KEY)"); err != nil {
+		t.Fatal(err)
 	}
-
-	_, err = db.Exec(`
-		CREATE TABLE UserSessions (
-			SessionID TEXT PRIMARY KEY,
-			UserID INTEGER NOT NULL,
-			RefreshTokenHash TEXT NOT NULL UNIQUE,
-			IssuedAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-			ExpiresAt TEXT NOT NULL,
-			RevokedAt TEXT,
-			RevokedReason TEXT,
-			UserAgent TEXT,
-			IPAddress TEXT
-		);
-	`)
-	if err != nil {
-		t.Fatalf("create table UserSessions gagal: %v", err)
+	dir := t.TempDir()
+	for _, name := range []string{"001_create_auth_tables.sql", "002_harden_users_and_sessions.sql", "006_create_audit_and_idempotency.sql"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrations.Run(context.Background(), db, dir); err != nil {
+		t.Fatal(err)
 	}
 
 	return db
