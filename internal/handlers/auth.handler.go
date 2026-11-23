@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"northwind-api/internal/middleware"
 	"northwind-api/internal/models"
 	"northwind-api/internal/repositories"
 	"northwind-api/internal/utils"
@@ -123,6 +124,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		c.Request.UserAgent(),
 		c.ClientIP(),
 	)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "invalid credentials"})
+		return
+	}
 	if err != nil {
 		log.Error().Err(err).Msg("failed to create user session")
 		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "internal server error"})
@@ -270,39 +275,9 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/auth/me [get]
 func (h *AuthHandler) Me(c *gin.Context) {
-	tokenString := extractBearerToken(c.GetHeader("Authorization"))
-	if tokenString == "" {
+	profile, ok := middleware.CurrentUser(c)
+	if !ok {
 		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "invalid token"})
-		return
-	}
-
-	claims := &jwt.RegisteredClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (any, error) {
-		return h.JWTSecret, nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Name}))
-	if err != nil || !token.Valid {
-		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "invalid token"})
-		return
-	}
-
-	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
-	if err != nil || userID <= 0 {
-		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "invalid token"})
-		return
-	}
-
-	profile, err := h.Users.FindProfileByID(c.Request.Context(), userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "invalid token"})
-		return
-	}
-	if err != nil {
-		log.Error().Err(err).Msg("failed to load user profile")
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "internal server error"})
-		return
-	}
-	if !profile.Active {
-		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "account inactive"})
 		return
 	}
 
@@ -326,17 +301,4 @@ func (h *AuthHandler) signAccessToken(userID int64, now time.Time) (string, erro
 func hashRefreshToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
-}
-
-func extractBearerToken(authHeader string) string {
-	authHeader = strings.TrimSpace(authHeader)
-	if authHeader == "" {
-		return ""
-	}
-
-	if len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
-		return strings.TrimSpace(authHeader[7:])
-	}
-
-	return authHeader
 }

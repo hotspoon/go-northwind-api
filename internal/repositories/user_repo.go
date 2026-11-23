@@ -17,10 +17,10 @@ type LoginUser struct {
 }
 
 type UserProfile struct {
-	ID       int64
-	Username string
-	Role     string
-	Active   bool
+	ID       int64  `json:"user_id"`
+	Username string `json:"username"`
+	Role     string `json:"role"`
+	Active   bool   `json:"is_active"`
 }
 
 type SessionRefreshUser struct {
@@ -66,12 +66,23 @@ func (r *UserRepository) CreateSession(
 	userAgent string,
 	ipAddress string,
 ) error {
-	_, err := r.DB.ExecContext(ctx, `
+	result, err := r.DB.ExecContext(ctx, `
 		INSERT INTO UserSessions (
 			SessionID, UserID, RefreshTokenHash, ExpiresAt, UserAgent, IPAddress
-		) VALUES (?, ?, ?, ?, ?, ?)
-	`, sessionID, userID, refreshTokenHash, expiresAt.UTC().Format(time.RFC3339Nano), userAgent, ipAddress)
-	return err
+		) SELECT ?, ?, ?, ?, ?, ?
+		WHERE EXISTS (SELECT 1 FROM Users WHERE UserID = ? AND IsActive = 1 AND DisabledAt IS NULL)
+	`, sessionID, userID, refreshTokenHash, expiresAt.UTC().Format(time.RFC3339Nano), userAgent, ipAddress, userID)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *UserRepository) FindSessionForRefresh(
@@ -88,7 +99,7 @@ func (r *UserRepository) FindSessionForRefresh(
 		JOIN Users u ON u.UserID = s.UserID
 		WHERE s.RefreshTokenHash = ?
 		  AND s.RevokedAt IS NULL
-		  AND s.ExpiresAt > ?
+		  AND julianday(s.ExpiresAt) > julianday(?)
 	`, refreshTokenHash, now.UTC().Format(time.RFC3339Nano)).
 		Scan(&session.SessionID, &session.UserID, &session.Username, &session.Role, &session.Active)
 
@@ -113,6 +124,8 @@ func (r *UserRepository) RotateSessionRefreshToken(
 		WHERE SessionID = ?
 		  AND RefreshTokenHash = ?
 		  AND RevokedAt IS NULL
+		  AND julianday(ExpiresAt) > julianday('now')
+		  AND EXISTS (SELECT 1 FROM Users u WHERE u.UserID = UserSessions.UserID AND u.IsActive = 1 AND u.DisabledAt IS NULL)
 	`, newRefreshTokenHash, expiresAt.UTC().Format(time.RFC3339Nano), userAgent, ipAddress, sessionID, oldRefreshTokenHash)
 	if err != nil {
 		return err

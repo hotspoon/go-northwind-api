@@ -1,8 +1,10 @@
 // @title Northwind API
 // @version 1.0
 // @description RESTful API for Northwind database
+// @securityDefinitions.apikey BearerAuth
 // @in header
 // @name Authorization
+// @description Di Swagger UI cukup tempel access_token; prefix Bearer ditambahkan otomatis. Client lain mengirim Authorization: Bearer <access_token>.
 package main
 
 import (

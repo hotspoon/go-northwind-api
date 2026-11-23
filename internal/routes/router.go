@@ -5,8 +5,8 @@ import (
 	"database/sql"
 
 	"northwind-api/internal/handlers"
+	"northwind-api/internal/middleware"
 	"northwind-api/internal/repositories"
-	"northwind-api/internal/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -65,15 +65,14 @@ func Register(e *gin.Engine, d Deps) {
 	api.POST("/auth/login", authHandler.Login)
 	api.POST("/auth/refresh", authHandler.Refresh)
 	api.POST("/auth/logout", authHandler.Logout)
-	api.GET("/auth/me", utils.AuthMiddlewareJWT(), authHandler.Me)
-
-	// Protected toggle
-	var protected *gin.RouterGroup
-	if d.Config.Env() == "production" {
-		protected = api.Group("", utils.AuthMiddlewareJWT())
-	} else {
-		protected = api.Group("")
-	}
+	authenticated := middleware.AuthMiddlewareJWT(authHandler.Users, []byte(d.JWTSecret))
+	api.GET("/auth/me", authenticated, authHandler.Me)
+	protected := api.Group("", authenticated)
+	userHandler := &handlers.UserHandler{Users: authHandler.Users}
+	users := protected.Group("/users", middleware.RequireAdmin())
+	users.GET("", userHandler.List)
+	users.POST("", userHandler.Create)
+	users.PATCH("/:id", userHandler.Update)
 
 	// Feature groups
 	RegisterCustomerRoutes(protected, customerHandler)
