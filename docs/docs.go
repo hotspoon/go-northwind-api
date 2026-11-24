@@ -1417,14 +1417,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/pemilik melihat semua; sales hanya katalog aktif.",
+                "description": "Admin/pemilik melihat semua; sales hanya aktif. Harga legacy tidak dikonversi: unit_price_rp/unit_name dapat null dan catalog_ready=false. Stok hanya baca dari InventoryBalances.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Products"
                 ],
-                "summary": "Get all products",
+                "summary": "Daftar produk MVP",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1461,7 +1461,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Khusus admin: membuat master data.",
+                "description": "Field inti wajib. Harga rupiah dan minimum stok integer nonnegatif; kategori/supplier wajib aktif. is_active default true. Field stok, unit_price, quantity_per_unit, discontinued, dan field tak dikenal ditolak. Saldo produk baru nol; create/saldo/audit atomik.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1471,15 +1471,15 @@ const docTemplate = `{
                 "tags": [
                     "Products"
                 ],
-                "summary": "Create a new product",
+                "summary": "Buat produk (khusus admin)",
                 "parameters": [
                     {
-                        "description": "Product to create",
-                        "name": "product",
+                        "description": "Produk MVP; nama 1–200 karakter, satuan 1–50 karakter",
+                        "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.Product"
+                            "$ref": "#/definitions/handlers.ProductWriteRequest"
                         }
                     }
                 ],
@@ -1488,6 +1488,12 @@ const docTemplate = `{
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/models.Product"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -1518,18 +1524,18 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Sales tidak dapat membaca katalog nonaktif melalui ID langsung.",
+                "description": "Sales tidak dapat membaca produk nonaktif. physical_qty/reserved_qty/available_qty null jika saldo belum diinisialisasi; tidak menebak dari stok legacy.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Products"
                 ],
-                "summary": "Get product by ID",
+                "summary": "Detail produk MVP",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Product ID",
+                        "description": "ID produk positif",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1542,6 +1548,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.Product"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1550,6 +1562,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -1568,7 +1586,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Khusus admin: mengubah master data.",
+                "description": "PUT mewajibkan semua field inti; is_active yang tidak dikirim dipertahankan. Harga lama dan stok tidak diubah. Relasi wajib aktif. Perubahan dan audit disimpan dalam satu transaksi.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1578,22 +1596,22 @@ const docTemplate = `{
                 "tags": [
                     "Products"
                 ],
-                "summary": "Update a product",
+                "summary": "Ganti profil produk (khusus admin)",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Product ID",
+                        "description": "ID produk positif",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Product to update",
-                        "name": "product",
+                        "description": "Profil produk lengkap",
+                        "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.Product"
+                            "$ref": "#/definitions/handlers.ProductWriteRequest"
                         }
                     }
                 ],
@@ -1604,6 +1622,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.Product"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1612,6 +1636,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -1630,18 +1660,18 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Khusus admin: menonaktifkan master tanpa menghapus riwayat.",
+                "description": "Khusus admin; tidak menghapus produk, stok, atau riwayat. Pengulangan tidak menambah audit jika sudah nonaktif.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Products"
                 ],
-                "summary": "Deactivate a product",
+                "summary": "Nonaktifkan produk (alias kompatibilitas)",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Product ID",
+                        "description": "ID produk positif",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1654,6 +1684,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.SuccessResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1662,6 +1698,94 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/products/{id}/active": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Aktivasi memerlukan seluruh field MVP dan relasi aktif. Nonaktivasi tidak menghapus riwayat/stok. Mengirim status yang sama tidak menambah audit ulang. Payload hanya is_active boolean.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Products"
+                ],
+                "summary": "Aktifkan/nonaktifkan produk (khusus admin)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID produk positif",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Status tujuan",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ProductActiveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.Product"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -1682,18 +1806,18 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the category for a given product ID",
+                "description": "Sales hanya dapat membaca relasi aktif dari produk aktif.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Products"
                 ],
-                "summary": "Get category for a product",
+                "summary": "Kategori produk",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Product ID",
+                        "description": "ID produk positif",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1706,6 +1830,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.ProductCategory"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1714,6 +1844,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -1734,18 +1870,18 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the supplier for a given product ID",
+                "description": "Sales hanya dapat membaca relasi aktif dari produk aktif.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Products"
                 ],
-                "summary": "Get supplier for a product",
+                "summary": "Supplier produk",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Product ID",
+                        "description": "ID produk positif",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1758,6 +1894,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.ProductSupplier"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1766,6 +1908,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -3279,6 +3427,51 @@ const docTemplate = `{
                 }
             }
         },
+        "handlers.ProductActiveRequest": {
+            "type": "object",
+            "required": [
+                "is_active"
+            ],
+            "properties": {
+                "is_active": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "handlers.ProductWriteRequest": {
+            "type": "object",
+            "required": [
+                "category_id",
+                "min_stock_qty",
+                "product_name",
+                "supplier_id",
+                "unit_name",
+                "unit_price_rp"
+            ],
+            "properties": {
+                "category_id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "min_stock_qty": {
+                    "type": "integer"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "supplier_id": {
+                    "type": "integer"
+                },
+                "unit_name": {
+                    "type": "string"
+                },
+                "unit_price_rp": {
+                    "type": "integer"
+                }
+            }
+        },
         "handlers.RefreshRequest": {
             "type": "object",
             "properties": {
@@ -3698,11 +3891,29 @@ const docTemplate = `{
         "models.Product": {
             "type": "object",
             "properties": {
+                "available_qty": {
+                    "type": "integer"
+                },
+                "catalog_ready": {
+                    "type": "boolean"
+                },
                 "category_id": {
                     "type": "integer"
                 },
-                "discontinued": {
-                    "type": "string"
+                "inventory_ready": {
+                    "type": "boolean"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "is_low_stock": {
+                    "type": "boolean"
+                },
+                "min_stock_qty": {
+                    "type": "integer"
+                },
+                "physical_qty": {
+                    "type": "integer"
                 },
                 "product_id": {
                     "type": "integer"
@@ -3710,22 +3921,16 @@ const docTemplate = `{
                 "product_name": {
                     "type": "string"
                 },
-                "quantity_per_unit": {
-                    "type": "string"
-                },
-                "reorder_level": {
+                "reserved_qty": {
                     "type": "integer"
                 },
                 "supplier_id": {
                     "type": "integer"
                 },
-                "unit_price": {
-                    "type": "number"
+                "unit_name": {
+                    "type": "string"
                 },
-                "units_in_stock": {
-                    "type": "integer"
-                },
-                "units_on_order": {
+                "unit_price_rp": {
                     "type": "integer"
                 }
             }

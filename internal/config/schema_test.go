@@ -33,7 +33,7 @@ func TestValidateSchemaAcceptsMigrationsAndRejectsMissingBusinessColumns(t *test
 		CREATE TABLE Categories(CategoryID INTEGER PRIMARY KEY);
 		CREATE TABLE Suppliers(SupplierID INTEGER PRIMARY KEY);
 		CREATE TABLE Shippers(ShipperID INTEGER PRIMARY KEY);
-		CREATE TABLE Products(ProductID INTEGER PRIMARY KEY, UnitsInStock INTEGER);
+		CREATE TABLE Products(ProductID INTEGER PRIMARY KEY, UnitsInStock INTEGER, ReorderLevel INTEGER);
 	`)
 	if err != nil {
 		t.Fatal(err)

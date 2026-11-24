@@ -17,6 +17,8 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 		{"kategori aktif", `SELECT IsActive FROM Categories LIMIT 0`},
 		{"supplier aktif", `SELECT IsActive FROM Suppliers LIMIT 0`},
 		{"kurir aktif", `SELECT IsActive FROM Shippers LIMIT 0`},
+		{"master produk MVP", `SELECT UnitName, UnitPriceRp, ReorderLevel FROM Products LIMIT 0`},
+		{"saldo produk", `SELECT ProductID, PhysicalQty, ReservedQty FROM InventoryBalances LIMIT 0`},
 		{"ringkasan MVP", `SELECT SalesUserID, Status, CompletedAt, ItemsSubtotalRp, ItemsDiscountRp FROM SalesOrders LIMIT 0`},
 	}
 	for _, check := range checks {

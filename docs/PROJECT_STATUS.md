@@ -1,6 +1,6 @@
 # Status proyek
 
-Terakhir diperbarui: 23 November 2026.
+Terakhir diperbarui: 24 November 2026.
 
 ## Keputusan tetap
 
@@ -31,12 +31,14 @@ Terakhir diperbarui: 23 November 2026.
 - Dokumen rancangan database MVP sudah ditambahkan di `docs/DB_DESIGN_MVP.md` mencakup tabel, relasi, constraint, validasi, dan strategi data legacy Northwind.
 - Migrasi SQL bernomor `002` sampai `007` sudah ditambahkan untuk akun/sesi, pesanan baru, inventory, penerimaan/penyesuaian stok, audit/idempotensi, dan seed saldo awal stok dari `Products.UnitsInStock`.
 
+- Master produk MVP selesai. Migrasi 009 menambah satuan dan harga rupiah integer. Admin menetapkan harga produk lama secara manual. API memvalidasi relasi aktif, menolak input stok, dan mengaudit perubahan secara atomik. Kontrak dan panduan uji ada di docs/PRODUCT_MASTER_PLAN.md.
+
 ## Langkah berikutnya
 
 Pemulihan lokal password akun admin pada database development sudah dilakukan secara atomik bersama pencabutan refresh session dan audit `user.password_reset`. Hash password diverifikasi; password/token tidak disimpan dalam dokumentasi atau audit. Ini tindakan pemulihan satu kali, bukan endpoint lupa password baru.
 
 1. Jalankan API dengan DB_PATH yang sama dengan runner migrasi: tmp/dev-migrations.db untuk development. Database development ini sudah dimigrasi sampai 008 dan diperiksa siap secara baca-saja; terdapat admin aktif.
-2. Lengkapi master MVP: field/status yang belum diekspos, validasi/larangan edit stok, audit create/update seluruh master, dan keputusan konversi harga lama ke rupiah bulat.
+2. Terapkan migrasi 009 pada database development sebelum mencoba API produk. Lanjutkan kelengkapan status dan audit master lainnya.
 3. Lanjut stok awal/penerimaan/penyesuaian, lalu Draft beritem/snapshot/total dan service transisi pesanan/stok atomik pada tabel MVP.
 4. Selaraskan laporan legacy lain ke Completed dan sumber modal yang benar.
 
@@ -51,3 +53,5 @@ Pemulihan lokal password akun admin pada database development sudah dilakukan se
 - Tes menggunakan SQLite temporary path, foreign key aktif, file migrasi asli, dan beberapa koneksi; mencakup akses lintas role/ID, pagination, pemalsuan pemilik, rollback audit, serta reassignment bersamaan. Tidak menyentuh northwind.db atau database development proyek.
 - Swagger berhasil digenerate dengan `swag init -g main.go -o ./docs`; endpoint owner, penolakan DELETE, validasi pelanggan, dan kontrak ringkasan integer diperiksa pada output.
 - Pemeriksaan diff/whitespace lulus. Rencana, kontrak, migrasi, dan batas cakupan tercatat di `docs/BUSINESS_ACCESS.md`.
+
+- Master produk: tes paket terkait, go test ./..., go vet ./..., dan pemeriksaan Swagger lulus. Migrasi diuji pada SQLite sementara.
