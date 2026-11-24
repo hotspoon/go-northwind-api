@@ -37,7 +37,7 @@ func BusinessPolicy(db *sql.DB) gin.HandlerFunc {
 			}
 			// Periksa keberadaan sebelum update master lama yang belum memeriksa RowsAffected.
 			if c.Request.Method == http.MethodPut && c.Param("id") != "" {
-				keys := map[string][2]string{"products": {"Products", "ProductID"}, "categories": {"Categories", "CategoryID"}, "suppliers": {"Suppliers", "SupplierID"}, "shippers": {"Shippers", "ShipperID"}}
+				keys := map[string][2]string{"categories": {"Categories", "CategoryID"}, "suppliers": {"Suppliers", "SupplierID"}, "shippers": {"Shippers", "ShipperID"}}
 				if target, exists := keys[resource]; exists {
 					var found int
 					err := db.QueryRowContext(c.Request.Context(), "SELECT 1 FROM "+target[0]+" WHERE "+target[1]+"=?", c.Param("id")).Scan(&found)
@@ -70,8 +70,6 @@ func BusinessPolicy(db *sql.DB) gin.HandlerFunc {
 		if actor.Role == "sales" && read && c.Param("id") != "" {
 			var query string
 			switch resource {
-			case "products":
-				query = `SELECT 1 FROM Products WHERE ProductID=? AND CAST(COALESCE(Discontinued,0) AS TEXT) IN ('0','false','FALSE','')`
 			case "categories":
 				query = `SELECT 1 FROM Categories WHERE CategoryID=? AND IsActive=1`
 			case "suppliers":

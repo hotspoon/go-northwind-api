@@ -40,7 +40,7 @@ func setupBusiness(t *testing.T) businessRuntime {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	for _, name := range []string{"003_create_sales_orders.sql", "008_business_access_scope.sql"} {
+	for _, name := range []string{"003_create_sales_orders.sql", "004_create_inventory_core.sql", "008_business_access_scope.sql", "009_product_master_mvp.sql"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
 		if err != nil {
 			t.Fatal(err)
