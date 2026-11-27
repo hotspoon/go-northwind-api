@@ -1,6 +1,7 @@
 package models
 
 type Supplier struct {
+	IsActive     bool    `json:"is_active"`
 	SupplierID   int64   `json:"supplier_id" db:"SupplierID"`
 	CompanyName  string  `json:"company_name" db:"CompanyName"`
 	ContactName  *string `json:"contact_name" db:"ContactName"`

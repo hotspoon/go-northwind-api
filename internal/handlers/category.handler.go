@@ -5,6 +5,7 @@ import (
 	"northwind-api/internal/models"
 	"northwind-api/internal/repositories"
 	"northwind-api/internal/utils"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -63,12 +64,17 @@ func (h *CategoryHandler) GetOne(c *gin.Context) {
 // @Failure 403 {object} models.ErrorResponse
 // @Param category body models.Category true "Category to create"
 // @Success 201 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/categories [post]
 func (h *CategoryHandler) Create(c *gin.Context) {
 	var category models.Category
 	if err := c.ShouldBindJSON(&category); err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "not found or invalid request"})
+		return
+	}
+	if category.CategoryName == nil || strings.TrimSpace(*category.CategoryName) == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
 		return
 	}
 
@@ -101,6 +107,11 @@ func (h *CategoryHandler) Update(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
+	if category.CategoryName == nil || strings.TrimSpace(*category.CategoryName) == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
+		return
+	}
+
 	category.CategoryID = int64(utils.ParseInt(id))
 	if err := h.Repo.UpdateCategory(c.Request.Context(), &category); err != nil {
 		userError(c, err)
@@ -130,3 +141,19 @@ func (h *CategoryHandler) Delete(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "Category deactivated successfully"})
 }
+
+// @Summary Ubah status aktif category (khusus admin)
+// @Tags Categories
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID master"
+// @Param request body handlers.CustomerActiveRequest true "Status tujuan"
+// @Success 200 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
+// @Failure 404 {object} models.ErrorResponse
+// @Failure 500 {object} models.ErrorResponse
+// @Router /api/v1/categories/{id}/active [patch]
+func (h *CategoryHandler) SetActive(c *gin.Context) { setCatalogStatus(c, h.Repo.SetActive) }

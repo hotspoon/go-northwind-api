@@ -28,7 +28,7 @@ func (r *SupplierRepository) GetAllSuppliers(ctx context.Context) ([]models.Supp
 			Country,
 			Phone,
 			Fax,
-			HomePage
+			HomePage, IsActive
 		FROM Suppliers
  WHERE (? = 0 OR IsActive=1)
 	`, access.SalesScope(ctx))
@@ -53,7 +53,7 @@ func (r *SupplierRepository) GetAllSuppliers(ctx context.Context) ([]models.Supp
 			&supplier.Country,
 			&supplier.Phone,
 			&supplier.Fax,
-			&supplier.HomePage,
+			&supplier.HomePage, &supplier.IsActive,
 		); err != nil {
 			log.Error().Err(err).Msg("error scanning supplier")
 			return nil, fmt.Errorf("error scanning supplier: %w", err)
@@ -82,7 +82,7 @@ func (r *SupplierRepository) GetSupplierByID(ctx context.Context, id int) (model
 			Country,
 			Phone,
 			Fax,
-			HomePage
+			HomePage, IsActive
 		FROM Suppliers
 		WHERE SupplierID = ? AND (?=0 OR IsActive=1)
 	`, id, access.SalesScope(ctx)).Scan(
@@ -97,7 +97,7 @@ func (r *SupplierRepository) GetSupplierByID(ctx context.Context, id int) (model
 		&supplier.Country,
 		&supplier.Phone,
 		&supplier.Fax,
-		&supplier.HomePage,
+		&supplier.HomePage, &supplier.IsActive,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -165,7 +165,7 @@ func (r *SupplierRepository) GetSuppliersByProductID(ctx context.Context, produc
 }
 
 func (r *SupplierRepository) CreateSupplier(ctx context.Context, s *models.Supplier) error {
-	result, err := r.DB.ExecContext(ctx, `
+	id, err := createMaster(ctx, r.DB, "Suppliers", "SupplierID", `
 		INSERT INTO Suppliers (
 			CompanyName,
 			ContactName,
@@ -190,23 +190,15 @@ func (r *SupplierRepository) CreateSupplier(ctx context.Context, s *models.Suppl
 		s.Country,
 		s.Phone,
 		s.Fax,
-		s.HomePage,
-	)
-	if err != nil {
-		log.Error().Err(err).Msg("error creating supplier")
-		return fmt.Errorf("error creating supplier: %w", err)
+		s.HomePage)
+	if err == nil {
+		s.SupplierID = id
 	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		log.Error().Err(err).Msg("error fetching last insert ID for supplier")
-		return fmt.Errorf("error fetching last insert ID: %w", err)
-	}
-	s.SupplierID = id
-	return nil
+	return err
 }
 
 func (r *SupplierRepository) UpdateSupplier(ctx context.Context, s *models.Supplier) error {
-	_, err := r.DB.ExecContext(ctx, `
+	return updateMaster(ctx, r.DB, "Suppliers", "SupplierID", int64(s.SupplierID), `
 		UPDATE Suppliers SET
 			CompanyName = ?,
 			ContactName = ?,
@@ -232,15 +224,13 @@ func (r *SupplierRepository) UpdateSupplier(ctx context.Context, s *models.Suppl
 		s.Phone,
 		s.Fax,
 		s.HomePage,
-		s.SupplierID,
-	)
-	if err != nil {
-		log.Error().Err(err).Msg("error updating supplier")
-		return fmt.Errorf("error updating supplier: %w", err)
-	}
-	return nil
+		s.SupplierID)
 }
 
 func (r *SupplierRepository) DeleteSupplier(ctx context.Context, id int) error {
-	return deactivateMaster(ctx, r.DB, "Suppliers", "SupplierID", id)
+	return r.SetActive(ctx, id, false)
+}
+
+func (r *SupplierRepository) SetActive(ctx context.Context, id int, active bool) error {
+	return setMasterActive(ctx, r.DB, "Suppliers", "SupplierID", int64(id), active)
 }

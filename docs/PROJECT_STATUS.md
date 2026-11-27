@@ -18,11 +18,16 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 - Akun dan sesi tersedia. Middleware memeriksa akun aktif dan role terkini. Manajemen akun khusus admin. Pemilik hanya baca. Sales dibatasi ke katalog dan pelanggan aktif, perubahan pelanggan tanggung jawabnya, serta pesanan sendiri dan ringkasannya.
 - Master produk mendukung satuan, harga jual integer rupiah, batas stok minimum, validasi kategori/supplier aktif, dan aktivasi/nonaktivasi. Saldo MVP hanya baca dari API produk. Perubahan produk dan audit atomik. Admin mengisi harga rupiah produk legacy secara manual.
-- Pelanggan, kategori, supplier, dan kurir punya route CRUD dengan penonaktifan. Kontrak pengaktifan kembali, validasi, dan cakupan audit create/update masih perlu dilengkapi per master.
+- Tahap 1 selesai. Admin dapat mengubah status pelanggan, kategori, supplier, dan kurir lewat `PATCH /:id/active` pada masing-masing resource. Create/update memvalidasi nama dan menyimpan audit secara atomik. Pengulangan status tidak menambah audit.
 - `/orders` masih memakai header/detail Northwind legacy. Penulisan khusus admin. Draft MVP beritem, reservasi, dan transisi status belum tersedia. Penghapusan pesanan permanen ditolak.
 - Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API persediaan operasional dan pembacaan audit belum tersedia. `/reports/sales-summary` memakai `SalesOrders` Completed, waktu `CompletedAt`, dan nilai item neto tanpa ongkir. Laporan lain yang masih tersedia memakai data legacy. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
 
 ## Development dan verifikasi
+
+- `GET /api/v1/inventory` tersedia untuk admin dan pemilik. Endpoint memakai saldo MVP, filter `low_stock` dan `is_active`, serta pagination `limit`/`offset`. Saldo hilang tampil sebagai `null`. Tes khusus inventory dan replay migrasi pembukaan lulus. Regresi awal gagal pada suite integrasi dan tidak terulang saat dijalankan ulang. `go vet ./...` dan Swagger lulus.
+
+- Tes integrasi HTTP berada di [`test/integration`](../test/integration) dan dapat dijalankan dengan `go test ./test/integration`. Tes konfigurasi dan migrasi berada di paket masing-masing.
+- Tahap 1 terverifikasi pada SQLite sementara melalui tes role, validasi, dan rollback audit. `go test ./...`, `go vet ./...`, dan regenerasi Swagger lulus. Skema yang ada sudah mendukung perubahan ini.
 
 - Pensiun API Northwind terverifikasi lewat tes HTTP 404, pemeriksaan Swagger hasil regenerasi, `go test ./...`, dan `go vet ./...`.
 - API dan runner harus memakai `DB_PATH` yang sama. `tmp/dev-migrations.db` sudah dimigrasi sampai 009. Startup memvalidasi skema. Runner menerapkan transaksi per migrasi dan memverifikasi checksum. Gunakan DB sementara untuk tes mutasi dan migrasi.
@@ -31,6 +36,5 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 ## Pekerjaan berikutnya
 
-1. Lengkapi master pelanggan, kategori, supplier, dan kurir per irisan.
-2. Buat `GET /inventory`, lalu penerimaan, penyesuaian, dan riwayat stok.
-3. Lanjutkan draft beritem, transisi pesanan dengan mutasi stok atomik, lalu pembacaan audit dan penyelarasan laporan. Gunakan [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).
+1. Lanjutkan 2B dengan API penerimaan barang, lalu penyesuaian dan riwayat stok.
+2. Lanjutkan draft beritem, transisi pesanan dengan mutasi stok atomik, lalu pembacaan audit dan penyelarasan laporan. Gunakan [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).

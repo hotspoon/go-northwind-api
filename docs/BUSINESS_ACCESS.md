@@ -65,7 +65,7 @@ POST header pesanan legacy mengambil pemilik awal dari akun admin pembuat. Emplo
 
 Perubahan pelanggan, header/pemilik pesanan legacy, dan penonaktifan master dilakukan bersama audit dalam transaksi tulis SQLite. Identitas/role pelaku dicek ulang di dalam transaksi; kegagalan audit membatalkan perubahan. Audit menyimpan pelaku, waktu, objek, dan nilai sebelum/sesudah. Perubahan pemilik dan update pelanggan yang bersamaan diserialisasi, sehingga request sales dengan kepemilikan usang tidak dapat mengembalikan pemilik lama.
 
-DELETE produk/kategori/supplier/kurir/pelanggan kini berarti penonaktifan (200), bukan penghapusan fisik. DELETE pesanan oleh admin menghasilkan 409 karena penghapusan permanen dilarang; pembatalan MVP belum tersedia. Penonaktifan tidak mengubah stok atau detail transaksi. API pengaktifan kembali master selain status Discontinued produk belum ditambahkan dalam irisan ini.
+DELETE produk/kategori/supplier/kurir/pelanggan menonaktifkan data dan mengembalikan 200. DELETE pesanan oleh admin menghasilkan 409. Pembatalan MVP belum tersedia. Admin dapat mengubah status pelanggan dengan `PATCH /api/v1/customers/:id/active` dan body `{"is_active":true}` atau `{"is_active":false}`. Perubahan status dan audit berada dalam transaksi yang sama. Pengulangan status yang sama mengembalikan 200 tanpa audit tambahan.
 
 ## Kontrak ringkasan penjualan
 
@@ -87,7 +87,9 @@ Uang berupa integer rupiah. Saat belum ada data, nilai agregat adalah 0 dan time
 
 ## Batasan dan pekerjaan berikutnya
 
+Admin juga dapat mengubah status kategori, supplier, dan kurir melalui `PATCH /api/v1/categories/:id/active`, `PATCH /api/v1/suppliers/:id/active`, dan `PATCH /api/v1/shippers/:id/active`. Body berisi `{"is_active":true}` atau `{"is_active":false}`. GET daftar/detail menyertakan `is_active`. Create dan update mewajibkan nama yang berisi karakter selain spasi dan mencatat kondisi sebelum/sesudah secara atomik. DELETE menonaktifkan data dan pengulangan status yang sama tidak menambah audit.
+
 - `/orders` masih API header/detail Northwind lama. Endpoint tulisnya sementara khusus admin; sales belum dapat membuat/mengubah Draft MVP. Ini mencegah menyamakan header legacy yang belum punya status eksplisit dengan Draft. Implementasi Draft beritem, snapshot, rupiah bulat, dan state machine tetap tahap selanjutnya.
 - Laporan selain sales-summary masih perhitungan legacy; hanya admin/pemilik dapat membacanya. Penyelarasan seluruh laporan ke Completed dan modal yang benar belum termasuk irisan akses ini.
-- Kelengkapan field master MVP, aturan harga lama, larangan edit stok lewat master, audit lengkap create/update seluruh master selain pelanggan, serta pengaktifan kembali master masih perlu irisan master/inventory berikutnya.
+- Alur pemilihan kembali pelanggan/produk aktif pada Draft dan konfirmasi mengikuti implementasi pesanan MVP. Lihat kontrak produk dan checklist implementasi.
 - Request baca yang sudah memperoleh data sebelum perubahan kepemilikan dapat menyelesaikan responsnya; query baru selalu memakai ownership terkini.

@@ -14,6 +14,7 @@ func RegisterCustomerRoutes(rg *gin.RouterGroup, h *handlers.CustomerHandler) {
 		customers.GET("/:id", h.GetOne)
 		customers.POST("", h.Create)
 		customers.PUT("/:id", h.Update)
+		customers.PATCH("/:id/active", h.SetActive)
 		customers.DELETE("/:id", h.Delete)
 	}
 }

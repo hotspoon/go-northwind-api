@@ -5,6 +5,7 @@ import (
 	"northwind-api/internal/models"
 	"northwind-api/internal/repositories"
 	"northwind-api/internal/utils"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -63,12 +64,17 @@ func (h *SupplierHandler) GetOne(c *gin.Context) {
 // @Failure 403 {object} models.ErrorResponse
 // @Param supplier body models.Supplier true "Supplier to create"
 // @Success 201 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/suppliers [post]
 func (h *SupplierHandler) Create(c *gin.Context) {
 	var supplier models.Supplier
 	if err := c.ShouldBindJSON(&supplier); err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "not found or invalid request"})
+		return
+	}
+	if strings.TrimSpace(supplier.CompanyName) == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
 		return
 	}
 
@@ -100,6 +106,11 @@ func (h *SupplierHandler) Update(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
+	if strings.TrimSpace(supplier.CompanyName) == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
+		return
+	}
+
 	supplier.SupplierID = int64(id)
 	if err := h.Repo.UpdateSupplier(c.Request.Context(), &supplier); err != nil {
 		userError(c, err)
@@ -129,3 +140,19 @@ func (h *SupplierHandler) Delete(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "Supplier deactivated successfully"})
 }
+
+// @Summary Ubah status aktif supplier (khusus admin)
+// @Tags Suppliers
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID master"
+// @Param request body handlers.CustomerActiveRequest true "Status tujuan"
+// @Success 200 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
+// @Failure 404 {object} models.ErrorResponse
+// @Failure 500 {object} models.ErrorResponse
+// @Router /api/v1/suppliers/{id}/active [patch]
+func (h *SupplierHandler) SetActive(c *gin.Context) { setCatalogStatus(c, h.Repo.SetActive) }

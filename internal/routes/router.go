@@ -80,4 +80,6 @@ func Register(e *gin.Engine, d Deps) {
 	RegisterSupplierRoutes(protected, supplierHandler)
 	RegisterOrderRoutes(protected, orderHandler)
 	RegisterReportRoutes(protected, reportHandler)
+	inventoryHandler := &handlers.InventoryHandler{Repo: &repositories.InventoryRepository{DB: d.DB}}
+	protected.GET("/inventory", inventoryHandler.List)
 }

@@ -4,15 +4,41 @@ Urutan ini mengikuti [FRD v1.0](FRD-sistem-operasional-distributor.md) dan [stat
 
 ## 1. Selesaikan master data yang sudah ada
 
-- [ ] Lengkapi create/update pelanggan, kategori, supplier, dan kurir dengan validasi serta audit yang belum tercakup. Tetapkan kontrak pengaktifan kembali dan pertahankan penonaktifan yang menjaga riwayat.
-- [ ] Uji admin, pemilik, dan sales sesuai matriks FRD. Uji kepemilikan pelanggan, ID tidak ditemukan, serta rollback jika audit gagal. Gunakan produk sebagai pola referensi.
+- [x] Pelanggan memakai `PATCH /customers/:id/active` khusus admin, dengan audit atomik dan pengulangan status tanpa audit ganda.
+- [x] Create/update pelanggan, kategori, supplier, dan kurir memvalidasi nama serta mencatat audit. Pengaktifan kembali khusus admin dan penonaktifan menjaga riwayat.
+- [x] Tes role, kepemilikan pelanggan, ID tidak ditemukan, rollback audit, dan pengulangan status lulus. Regresi Go, vet, serta Swagger terverifikasi.
 
 ## 2. Persediaan dan mutasi
 
-- [ ] `GET /inventory`: baca saldo MVP, tampilkan fisik, reservasi, tersedia = fisik − reservasi, dan filter stok rendah (`tersedia <= batas minimum`). Rekonsiliasi saldo pembukaan yang sudah tercatat dan pastikan penerapan migrasi ulang tidak menggandakan stok.
-- [ ] `GET/POST /stock-receipts`: validasi supplier, referensi unik, tanggal, produk, dan kuantitas positif. Simpan penerimaan, kenaikan saldo, mutasi, dan audit dalam satu transaksi.
-- [ ] `GET/POST /stock-adjustments`: wajibkan alasan dan validasi referensi penerimaan jika merupakan koreksi. Tolak saldo fisik di bawah reservasi. `GET /stock-movements` menampilkan riwayat beserta referensi dan pelaku.
-- [ ] Terima 20 barang dan ulangi request dengan kunci dan payload yang sama. Saldo naik tepat 20. Kunci sama dengan payload berbeda ditolak. Uji kegagalan salah satu item, koreksi yang melanggar reservasi, serta operasi bersamaan (AC-10, AC-14).
+Kerjakan 2A sampai 2D secara berurutan. Verifikasi dan dokumentasikan setiap irisan sebelum melanjutkan. Skema awal sudah tersedia melalui migrasi 004–007. Jika pemeriksaan menemukan perubahan skema yang diperlukan, tambahkan migrasi bernomor baru.
+
+### 2A. API baca saldo dan stok rendah
+
+Kontrak daftar memakai `limit` 1–100 (default 50), `offset` ≥ 0 (default 0), dan urutan `product_id` menaik. Respons 200 berupa array, termasuk `[]` jika tidak ada hasil. Contoh `GET /api/v1/inventory?low_stock=true&is_active=true&limit=20&offset=0`.
+
+- [x] Buat `GET /inventory` dengan saldo dari `InventoryBalances` dan batas minimum dari katalog produk. Tampilkan ID, nama, status aktif produk, fisik, reservasi, tersedia, batas minimum, dan indikator stok rendah.
+- [x] Pakai rumus tersedia = fisik − reservasi dan stok rendah jika tersedia ≤ batas minimum. Bedakan saldo nol dari produk tanpa baris saldo. Kontrak untuk saldo yang hilang adalah kuantitas dan indikator `null` serta `inventory_ready: false`, konsisten dengan API produk.
+- [x] Kontrak daftar memakai `low_stock=true|false`, filter `is_active=true|false`, dan pagination terbatas dengan urutan ID produk yang stabil. Tolak filter/pagination tidak valid dengan 400. Produk tanpa saldo dikecualikan dari kedua hasil filter stok rendah.
+- [x] Terapkan izin baca admin dan pemilik. Sales tetap membaca stok katalog aktif melalui API produk. Ini cakupan awal untuk endpoint gudang dan mengikuti pemisahan akses katalog dan laporan yang sudah ada.
+- [x] Uji tersedia 7 dari fisik 10 dan reservasi 3. Batas minimum 7 harus masuk filter stok rendah. Uji juga saldo nol, saldo hilang, produk nonaktif, hasil kosong, pagination, dan akses 401/403. Rekonsiliasi saldo dan mutasi pembukaan migrasi 007 pada fixture. Menjalankan runner ulang tidak menggandakan data pembukaan.
+
+### 2B. Penerimaan barang
+
+- [ ] Buat `GET/POST /stock-receipts`. GET untuk admin/pemilik. POST khusus admin dan mencatat pelaku dari sesi. Validasi supplier, tanggal, referensi unik, produk aktif, item tanpa duplikasi, dan kuantitas integer positif.
+- [ ] Simpan header, item, kenaikan fisik, mutasi per item, audit, dan hasil idempotensi dalam satu transaksi. Reservasi tetap. Putuskan scope kunci idempotensi dan bentuk respons replay sebelum mengimplementasikan POST.
+- [ ] Uji retry identik menambah 20 tepat sekali, kunci sama dengan payload berbeda ditolak, referensi duplikat ditolak, dan request bersamaan tetap konsisten. Kegagalan satu item atau audit harus membatalkan seluruh perubahan (AC-10).
+
+### 2C. Penyesuaian dan koreksi stok
+
+- [ ] Buat `GET/POST /stock-adjustments`. GET untuk admin/pemilik dan POST khusus admin. Wajibkan tanggal, referensi unik, alasan, dan delta integer nonnol. Jika koreksi penerimaan, hubungkan ke penerimaan asal dan validasi item terhadap penerimaan tersebut.
+- [ ] Dalam satu transaksi, periksa saldo terkini, terapkan delta, simpan mutasi dan audit, serta lindungi retry. Tolak pengurangan yang membuat fisik lebih kecil daripada reservasi.
+- [ ] Uji penambahan, pengurangan sampai batas reservasi, pengurangan melewati batas, referensi invalid, rollback, dan request bersamaan. Riwayat penerimaan asal tetap dapat ditelusuri (AC-14).
+
+### 2D. Riwayat mutasi dan verifikasi tahap
+
+- [ ] Buat `GET /stock-movements` untuk admin/pemilik. Tampilkan produk, jenis mutasi, delta fisik/reservasi, saldo sesudah, referensi, waktu, dan pelaku. Izinkan pelaku kosong pada mutasi pembukaan hasil migrasi. Siapkan filter produk, jenis, periode, dan pagination stabil.
+- [ ] Uji urutan dan filter riwayat, penolakan akses, serta kecocokan saldo dan jejak mutasi setelah penerimaan dan koreksi. Periksa Swagger untuk setiap endpoint tahap 2 serta jalankan regresi Go dan vet.
+- [ ] Tinjau penggantian laporan legacy `/reports/inventory-status` setelah kontrak API persediaan baru terverifikasi. Catat dampak ke klien sebelum mencabut route.
 
 ## 3. Draft pesanan MVP
 
