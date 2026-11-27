@@ -13,6 +13,7 @@ func RegisterCategoryRoutes(rg *gin.RouterGroup, h *handlers.CategoryHandler) {
 		categories.GET("/:id", h.GetOne)
 		categories.POST("", h.Create)
 		categories.PUT("/:id", h.Update)
+		categories.PATCH("/:id/active", h.SetActive)
 		categories.DELETE("/:id", h.Delete)
 	}
 }

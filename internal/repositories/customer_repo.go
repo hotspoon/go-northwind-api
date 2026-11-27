@@ -89,6 +89,10 @@ func (r *CustomerRepository) UpdateCustomer(ctx context.Context, c *models.Custo
 	})
 }
 func (r *CustomerRepository) DeleteCustomer(ctx context.Context, id string) error {
+	return r.SetActive(ctx, id, false)
+}
+
+func (r *CustomerRepository) SetActive(ctx context.Context, id string, active bool) error {
 	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
 		if access.FromContext(ctx).Role != "admin" {
 			return ErrForbidden
@@ -97,11 +101,18 @@ func (r *CustomerRepository) DeleteCustomer(ctx context.Context, id string) erro
 		if err != nil {
 			return err
 		}
-		if _, err = conn.ExecContext(ctx, `UPDATE Customers SET IsActive=0 WHERE CustomerID=?`, id); err != nil {
+		if before.IsActive == active {
+			return nil
+		}
+		if _, err = conn.ExecContext(ctx, `UPDATE Customers SET IsActive=? WHERE CustomerID=?`, active, id); err != nil {
 			return err
 		}
 		after := before
-		after.IsActive = false
-		return businessAudit(ctx, conn, "customer.deactivated", "customer", id, before, after)
+		after.IsActive = active
+		action := "customer.deactivated"
+		if active {
+			action = "customer.activated"
+		}
+		return businessAudit(ctx, conn, action, "customer", id, before, after)
 	})
 }

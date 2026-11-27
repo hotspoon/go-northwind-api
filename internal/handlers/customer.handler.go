@@ -9,8 +9,40 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type CustomerActiveRequest struct {
+	IsActive *bool `json:"is_active" binding:"required"`
+}
+
 type CustomerHandler struct {
 	Repo *repositories.CustomerRepository
+}
+
+// @Summary Ubah status aktif pelanggan (khusus admin)
+// @Description Simpan perubahan status dan audit secara atomik. Status yang sama tidak menambah audit.
+// @Tags Customers
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "ID pelanggan"
+// @Param request body handlers.CustomerActiveRequest true "Status tujuan"
+// @Success 200 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
+// @Failure 404 {object} models.ErrorResponse
+// @Failure 500 {object} models.ErrorResponse
+// @Router /api/v1/customers/{id}/active [patch]
+func (h *CustomerHandler) SetActive(c *gin.Context) {
+	var request CustomerActiveRequest
+	if err := c.ShouldBindJSON(&request); err != nil || request.IsActive == nil {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "is_active boolean is required"})
+		return
+	}
+	if err := h.Repo.SetActive(c.Request.Context(), c.Param("id"), *request.IsActive); err != nil {
+		userError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, models.SuccessResponse{Message: "customer status updated"})
 }
 
 // @Summary Get all customers

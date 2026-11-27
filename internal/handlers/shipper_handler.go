@@ -5,6 +5,7 @@ import (
 	"northwind-api/internal/models"
 	"northwind-api/internal/repositories"
 	"northwind-api/internal/utils"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -63,7 +64,8 @@ func (h *ShipperHandler) GetOne(c *gin.Context) {
 // @Failure 401 {object} models.ErrorResponse
 // @Failure 403 {object} models.ErrorResponse
 // @Param shipper body models.Shipper true "Shipper to create"
-// @Success 201 {object} models.Shipper
+// @Success 201 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/shippers [post]
 func (h *ShipperHandler) Create(c *gin.Context) {
@@ -72,6 +74,11 @@ func (h *ShipperHandler) Create(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "not found or invalid request"})
 		return
 	}
+	if strings.TrimSpace(shipper.CompanyName) == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
+		return
+	}
+
 	_, err := h.Repo.CreateShipper(c.Request.Context(), shipper)
 	if err != nil {
 		userError(c, err)
@@ -90,7 +97,7 @@ func (h *ShipperHandler) Create(c *gin.Context) {
 // @Security BearerAuth
 // @Failure 401 {object} models.ErrorResponse
 // @Failure 403 {object} models.ErrorResponse
-// @Success 200 {object} models.Shipper
+// @Success 200 {object} models.SuccessResponse
 // @Failure 400 {object} models.ErrorResponse
 // @Failure 404 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
@@ -102,6 +109,11 @@ func (h *ShipperHandler) Update(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "not found or invalid request"})
 		return
 	}
+	if strings.TrimSpace(shipper.CompanyName) == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
+		return
+	}
+
 	shipper.ShipperID = utils.ParseInt(id)
 	if err := h.Repo.UpdateShipper(c.Request.Context(), &shipper); err != nil {
 		userError(c, err)
@@ -129,3 +141,19 @@ func (h *ShipperHandler) Delete(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Shipper deactivated successfully"})
 }
+
+// @Summary Ubah status aktif shipper (khusus admin)
+// @Tags Shippers
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID master"
+// @Param request body handlers.CustomerActiveRequest true "Status tujuan"
+// @Success 200 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
+// @Failure 404 {object} models.ErrorResponse
+// @Failure 500 {object} models.ErrorResponse
+// @Router /api/v1/shippers/{id}/active [patch]
+func (h *ShipperHandler) SetActive(c *gin.Context) { setCatalogStatus(c, h.Repo.SetActive) }
