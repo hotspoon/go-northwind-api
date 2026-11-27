@@ -196,21 +196,6 @@ definitions:
       title_of_courtesy:
         type: string
     type: object
-  models.EmployeePerformance:
-    properties:
-      avg_order_value:
-        type: number
-      employee_id:
-        type: integer
-      employee_name:
-        type: string
-      orders_handled:
-        type: integer
-      total_sales:
-        type: number
-      unique_customers:
-        type: integer
-    type: object
   models.ErrorResponse:
     properties:
       error:
@@ -372,45 +357,12 @@ definitions:
       category_name:
         type: string
     type: object
-  models.ProductProfitability:
-    properties:
-      cogs:
-        description: approximated using Products.UnitPrice as cost (see note)
-        type: number
-      gross_margin_pct:
-        type: number
-      gross_profit:
-        type: number
-      product_id:
-        type: integer
-      product_name:
-        type: string
-      revenue:
-        type: number
-    type: object
   models.ProductSupplier:
     properties:
       company_name:
         type: string
       supplier_id:
         type: integer
-    type: object
-  models.Region:
-    properties:
-      region_description:
-        type: string
-      region_id:
-        type: integer
-    type: object
-  models.RegionSales:
-    properties:
-      orders:
-        type: integer
-      region:
-        description: using ShipRegion; fallback to ShipCountry if NULL
-        type: string
-      total_sales:
-        type: number
     type: object
   models.SalesByCategory:
     properties:
@@ -1761,56 +1713,6 @@ paths:
       summary: Supplier produk
       tags:
       - Products
-  /api/v1/regions:
-    get:
-      description: Returns a list of all regions
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.Region'
-            type: array
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get all regions
-      tags:
-      - Regions
-  /api/v1/regions/{id}:
-    get:
-      description: Returns a single region by ID
-      parameters:
-      - description: Region ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.Region'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get region by ID
-      tags:
-      - Regions
   /api/v1/reports/average-order-value:
     get:
       description: Returns the average value of orders
@@ -1857,31 +1759,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Customer growth
-      tags:
-      - Reports
-  /api/v1/reports/employee-performance:
-    get:
-      description: Returns performance metrics for employees
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.EmployeePerformance'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Employee performance
       tags:
       - Reports
   /api/v1/reports/inventory-status:
@@ -1957,56 +1834,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Order status summary
-      tags:
-      - Reports
-  /api/v1/reports/product-profitability:
-    get:
-      description: Returns profitability metrics for products
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.ProductProfitability'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Product profitability
-      tags:
-      - Reports
-  /api/v1/reports/region-sales:
-    get:
-      description: Returns sales grouped by region
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.RegionSales'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Region sales
       tags:
       - Reports
   /api/v1/reports/sales-by-category:
@@ -2524,34 +2351,6 @@ paths:
       summary: Update a supplier
       tags:
       - Suppliers
-  /api/v1/territories/{id}/employees:
-    get:
-      description: Returns a list of employees associated with a specific territory
-        ID
-      parameters:
-      - description: Territory ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.Employee'
-            type: array
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get employees by territory ID
-      tags:
-      - Regions
   /api/v1/users:
     get:
       parameters:

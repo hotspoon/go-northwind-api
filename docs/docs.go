@@ -1927,86 +1927,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/regions": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns a list of all regions",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Regions"
-                ],
-                "summary": "Get all regions",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.Region"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/regions/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns a single region by ID",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Regions"
-                ],
-                "summary": "Get region by ID",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Region ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.Region"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/api/v1/reports/average-order-value": {
             "get": {
                 "security": [
@@ -2066,46 +1986,6 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/models.CustomerGrowth"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/reports/employee-performance": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns performance metrics for employees",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Employee performance",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.EmployeePerformance"
                             }
                         }
                     },
@@ -2226,86 +2106,6 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/models.OrderStatusSummary"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/reports/product-profitability": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns profitability metrics for products",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Product profitability",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.ProductProfitability"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/reports/region-sales": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns sales grouped by region",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Region sales",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.RegionSales"
                             }
                         }
                     },
@@ -3132,49 +2932,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/territories/{id}/employees": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns a list of employees associated with a specific territory ID",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Regions"
-                ],
-                "summary": "Get employees by territory ID",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Territory ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.Employee"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/models.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/api/v1/users": {
             "get": {
                 "security": [
@@ -3688,29 +3445,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.EmployeePerformance": {
-            "type": "object",
-            "properties": {
-                "avg_order_value": {
-                    "type": "number"
-                },
-                "employee_id": {
-                    "type": "integer"
-                },
-                "employee_name": {
-                    "type": "string"
-                },
-                "orders_handled": {
-                    "type": "integer"
-                },
-                "total_sales": {
-                    "type": "number"
-                },
-                "unique_customers": {
-                    "type": "integer"
-                }
-            }
-        },
         "models.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -3946,30 +3680,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.ProductProfitability": {
-            "type": "object",
-            "properties": {
-                "cogs": {
-                    "description": "approximated using Products.UnitPrice as cost (see note)",
-                    "type": "number"
-                },
-                "gross_margin_pct": {
-                    "type": "number"
-                },
-                "gross_profit": {
-                    "type": "number"
-                },
-                "product_id": {
-                    "type": "integer"
-                },
-                "product_name": {
-                    "type": "string"
-                },
-                "revenue": {
-                    "type": "number"
-                }
-            }
-        },
         "models.ProductSupplier": {
             "type": "object",
             "properties": {
@@ -3978,32 +3688,6 @@ const docTemplate = `{
                 },
                 "supplier_id": {
                     "type": "integer"
-                }
-            }
-        },
-        "models.Region": {
-            "type": "object",
-            "properties": {
-                "region_description": {
-                    "type": "string"
-                },
-                "region_id": {
-                    "type": "integer"
-                }
-            }
-        },
-        "models.RegionSales": {
-            "type": "object",
-            "properties": {
-                "orders": {
-                    "type": "integer"
-                },
-                "region": {
-                    "description": "using ShipRegion; fallback to ShipCountry if NULL",
-                    "type": "string"
-                },
-                "total_sales": {
-                    "type": "number"
                 }
             }
         },

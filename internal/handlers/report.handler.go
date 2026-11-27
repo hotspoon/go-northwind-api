@@ -217,60 +217,6 @@ func (h *ReportHandler) GetOrderStatusSummary(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// @Summary Region sales
-// @Description Returns sales grouped by region
-// @Tags Reports
-// @Produce json
-// @Security BearerAuth
-// @Failure 401 {object} models.ErrorResponse
-// @Failure 403 {object} models.ErrorResponse
-// @Success 200 {array} models.RegionSales
-// @Router /api/v1/reports/region-sales [get]
-func (h *ReportHandler) GetRegionSales(c *gin.Context) {
-	result, err := h.Repo.GetRegionSales(c.Request.Context())
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
-		return
-	}
-	c.JSON(http.StatusOK, result)
-}
-
-// @Summary Employee performance
-// @Description Returns performance metrics for employees
-// @Tags Reports
-// @Produce json
-// @Security BearerAuth
-// @Failure 401 {object} models.ErrorResponse
-// @Failure 403 {object} models.ErrorResponse
-// @Success 200 {array} models.EmployeePerformance
-// @Router /api/v1/reports/employee-performance [get]
-func (h *ReportHandler) GetEmployeePerformance(c *gin.Context) {
-	result, err := h.Repo.GetEmployeePerformance(c.Request.Context())
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
-		return
-	}
-	c.JSON(http.StatusOK, result)
-}
-
-// @Summary Product profitability
-// @Description Returns profitability metrics for products
-// @Tags Reports
-// @Produce json
-// @Security BearerAuth
-// @Failure 401 {object} models.ErrorResponse
-// @Failure 403 {object} models.ErrorResponse
-// @Success 200 {array} models.ProductProfitability
-// @Router /api/v1/reports/product-profitability [get]
-func (h *ReportHandler) GetProductProfitability(c *gin.Context) {
-	result, err := h.Repo.GetProductProfitability(c.Request.Context())
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
-		return
-	}
-	c.JSON(http.StatusOK, result)
-}
-
 // @Summary Average order value
 // @Description Returns the average value of orders
 // @Tags Reports

@@ -19,9 +19,6 @@ func RegisterReportRoutes(rg *gin.RouterGroup, h *handlers.ReportHandler) {
 		reports.GET("/top-suppliers", h.GetTopSuppliers)
 		reports.GET("/customer-growth", h.GetCustomerGrowth)
 		reports.GET("/order-status-summary", h.GetOrderStatusSummary)
-		reports.GET("/region-sales", h.GetRegionSales)
-		reports.GET("/employee-performance", h.GetEmployeePerformance)
-		reports.GET("/product-profitability", h.GetProductProfitability)
 		reports.GET("/average-order-value", h.GetAverageOrderValue)
 	}
 }
