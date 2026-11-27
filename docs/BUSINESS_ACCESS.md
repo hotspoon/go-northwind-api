@@ -19,7 +19,7 @@
 | `PATCH /orders/:id/owner` | Tetapkan akun sales aktif, diaudit | Ditolak | Ditolak |
 | `/reports/sales-summary` | Ringkasan semua sales | Ringkasan sendiri | Ringkasan semua sales |
 | Laporan lain | Baca | Ditolak | Baca |
-| Karyawan, wilayah, relasi wilayah-karyawan | Baca; tulis karyawan sesuai route lama | Ditolak | Baca |
+| Karyawan | Baca; tulis karyawan sesuai route lama | Ditolak | Baca |
 
 Pemilik tidak dapat mengubah data. Akses tanpa token/akun nonaktif mendapat 401; role/ownership yang melarang perubahan mendapat 403. Pesanan di luar scope sales, pesanan tidak ada, dan katalog nonaktif yang dibaca sales mendapat 404. Filter client seperti `sales_user_id` tidak dapat memperluas scope akun.
 

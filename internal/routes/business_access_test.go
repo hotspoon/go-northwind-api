@@ -87,7 +87,7 @@ func TestBusinessRoleMatrix(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/api/v1/employees", "/api/v1/territories/1/employees", "/api/v1/reports/top-products", "/api/v1/reports/sales-by-employee", "/api/v1/reports/monthly-sales", "/api/v1/reports/inventory-status"} {
+	for _, path := range []string{"/api/v1/employees", "/api/v1/reports/top-products", "/api/v1/reports/sales-by-employee", "/api/v1/reports/monthly-sales", "/api/v1/reports/inventory-status"} {
 		expectStatus(t, accountRequest(t, r.authTestRuntime, "GET", path, r.tokens["sales1"], ""), 403)
 	}
 	expectStatus(t, accountRequest(t, r.authTestRuntime, "DELETE", "/api/v1/orders/1", r.tokens["admin"], ""), 409)
@@ -354,4 +354,13 @@ func TestConcurrentCustomerReassignmentDoesNotRestoreOldOwner(t *testing.T) {
 		t.Fatal("stale owner restored", err)
 	}
 	expectStatus(t, accountRequest(t, r.authTestRuntime, "PUT", "/api/v1/customers/own", r.tokens["sales1"], `{"company_name":"Stale retry"}`), 403)
+}
+
+func TestRetiredNorthwindRoutesReturnNotFound(t *testing.T) {
+	r := setupBusiness(t)
+	for _, path := range []string{"/regions", "/regions/1", "/territories/1/employees", "/reports/region-sales", "/reports/employee-performance", "/reports/product-profitability"} {
+		t.Run(path, func(t *testing.T) {
+			expectStatus(t, accountRequest(t, r.authTestRuntime, "GET", "/api/v1"+path, r.tokens["admin"], ""), 404)
+		})
+	}
 }
