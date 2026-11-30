@@ -24,9 +24,17 @@ Kontrak daftar memakai `limit` 1–100 (default 50), `offset` ≥ 0 (default 0),
 
 ### 2B. Penerimaan barang
 
-- [ ] Buat `GET/POST /stock-receipts`. GET untuk admin/pemilik. POST khusus admin dan mencatat pelaku dari sesi. Validasi supplier, tanggal, referensi unik, produk aktif, item tanpa duplikasi, dan kuantitas integer positif.
-- [ ] Simpan header, item, kenaikan fisik, mutasi per item, audit, dan hasil idempotensi dalam satu transaksi. Reservasi tetap. Putuskan scope kunci idempotensi dan bentuk respons replay sebelum mengimplementasikan POST.
-- [ ] Uji retry identik menambah 20 tepat sekali, kunci sama dengan payload berbeda ditolak, referensi duplikat ditolak, dan request bersamaan tetap konsisten. Kegagalan satu item atau audit harus membatalkan seluruh perubahan (AC-10).
+GET mengembalikan daftar header dengan `limit` 1–100 (default 20), `offset` mulai 0, dan urutan tanggal serta ID terbaru. POST mengembalikan header dan item dengan HTTP 201. Tanggal penerimaan adalah tanggal bisnis berformat `YYYY-MM-DD`.
+
+POST mewajibkan header `Idempotency-Key` maksimal 128 byte. Scope berlaku per akun admin dan operasi penerimaan. Server membandingkan payload yang sudah diparsing, dengan spasi di tepi nomor referensi dibuang. Urutan item termasuk dalam payload. Replay mengembalikan 201 dan body asli. Kunci yang sama dengan payload berbeda dan nomor referensi yang sudah terpakai menghasilkan 409. Nomor referensi unik lintas akun. Produk tanpa saldo atau saldo yang akan melebihi batas integer menghasilkan 409.
+
+```json
+{"receipt_ref_no":"PO-001","supplier_id":1,"receipt_date":"2026-11-30","items":[{"product_id":1,"quantity":20}]}
+```
+
+- [x] Buat `GET/POST /stock-receipts`. GET untuk admin/pemilik. POST khusus admin dan mencatat pelaku dari sesi. Validasi supplier, tanggal, referensi unik, produk aktif, item tanpa duplikasi, dan kuantitas integer positif.
+- [x] Simpan header, item, kenaikan fisik, mutasi per item, audit, dan hasil idempotensi dalam satu transaksi. Reservasi tetap. Scope dan respons replay mengikuti kontrak di atas.
+- [x] Uji retry identik menambah 20 tepat sekali, kunci sama dengan payload berbeda ditolak, referensi duplikat ditolak, dan request bersamaan tetap konsisten. Kegagalan satu item atau audit harus membatalkan seluruh perubahan (AC-10).
 
 ### 2C. Penyesuaian dan koreksi stok
 

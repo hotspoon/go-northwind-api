@@ -82,4 +82,7 @@ func Register(e *gin.Engine, d Deps) {
 	RegisterReportRoutes(protected, reportHandler)
 	inventoryHandler := &handlers.InventoryHandler{Repo: &repositories.InventoryRepository{DB: d.DB}}
 	protected.GET("/inventory", inventoryHandler.List)
+	receiptHandler := &handlers.ReceiptHandler{Repo: &repositories.ReceiptRepository{DB: d.DB}}
+	protected.GET("/stock-receipts", receiptHandler.List)
+	protected.POST("/stock-receipts", middleware.RequireAdmin(), receiptHandler.Create)
 }
