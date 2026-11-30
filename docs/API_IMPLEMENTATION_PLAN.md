@@ -52,9 +52,13 @@ GET mengembalikan header penyesuaian dengan `limit` 1–100 (default 20) dan `of
 
 ### 2D. Riwayat mutasi dan verifikasi tahap
 
-- [ ] Buat `GET /stock-movements` untuk admin/pemilik. Tampilkan produk, jenis mutasi, delta fisik/reservasi, saldo sesudah, referensi, waktu, dan pelaku. Izinkan pelaku kosong pada mutasi pembukaan hasil migrasi. Siapkan filter produk, jenis, periode, dan pagination stabil.
-- [ ] Uji urutan dan filter riwayat, penolakan akses, serta kecocokan saldo dan jejak mutasi setelah penerimaan dan koreksi. Periksa Swagger untuk setiap endpoint tahap 2 serta jalankan regresi Go dan vet.
-- [ ] Tinjau penggantian laporan legacy `/reports/inventory-status` setelah kontrak API persediaan baru terverifikasi. Catat dampak ke klien sebelum mencabut route.
+`GET /api/v1/stock-movements` menerima `product_id`, `mutation_type`, `date_from`, `date_to`, `limit` (1–100, default 20), dan `offset` (default 0). Periode memakai `YYYY-MM-DD` inklusif dalam waktu bisnis Jakarta (UTC+7). Respons berupa array dari waktu terbaru, lalu ID terbesar. Contoh `GET /api/v1/stock-movements?product_id=1&mutation_type=RECEIPT&limit=20`.
+
+Untuk transisi, arahkan klien yang membutuhkan saldo operasional ke `GET /inventory`. Laporan legacy `/reports/inventory-status` membaca `UnitsInStock` dan `UnitsOnOrder` dari katalog lama, sedangkan `/inventory` membaca saldo fisik dan reservasi MVP, menghitung stok tersedia, dan memakai pagination. Klien perlu menyesuaikan field dan cara membaca halaman sebelum route legacy dapat dipensiunkan.
+
+- [x] Buat `GET /stock-movements` untuk admin/pemilik. Tampilkan produk, jenis mutasi, delta fisik/reservasi, saldo sesudah, referensi, waktu, dan pelaku. Izinkan pelaku kosong pada mutasi pembukaan hasil migrasi. Siapkan filter produk, jenis, periode, dan pagination stabil.
+- [x] Uji urutan dan filter riwayat, penolakan akses, serta kecocokan saldo dan jejak mutasi setelah penerimaan dan koreksi. Periksa Swagger untuk setiap endpoint tahap 2 serta jalankan regresi Go dan vet.
+- [x] Tinjauan penggantian laporan legacy `/reports/inventory-status` setelah kontrak API persediaan baru terverifikasi. Catat dampak ke klien sebelum mencabut route.
 
 ## 3. Draft pesanan MVP
 
