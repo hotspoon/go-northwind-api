@@ -85,4 +85,7 @@ func Register(e *gin.Engine, d Deps) {
 	receiptHandler := &handlers.ReceiptHandler{Repo: &repositories.ReceiptRepository{DB: d.DB}}
 	protected.GET("/stock-receipts", receiptHandler.List)
 	protected.POST("/stock-receipts", middleware.RequireAdmin(), receiptHandler.Create)
+	adjustmentHandler := &handlers.AdjustmentHandler{Repo: &repositories.AdjustmentRepository{DB: d.DB}}
+	protected.GET("/stock-adjustments", adjustmentHandler.List)
+	protected.POST("/stock-adjustments", middleware.RequireAdmin(), adjustmentHandler.Create)
 }
