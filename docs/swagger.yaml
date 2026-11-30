@@ -394,6 +394,76 @@ definitions:
       supplier_id:
         type: integer
     type: object
+  models.ReceiptItem:
+    properties:
+      product_id:
+        type: integer
+      quantity:
+        type: integer
+    required:
+    - product_id
+    - quantity
+    type: object
+  models.ReceiptRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.ReceiptItem'
+        maxItems: 100
+        minItems: 1
+        type: array
+      note:
+        type: string
+      receipt_date:
+        type: string
+      receipt_ref_no:
+        type: string
+      supplier_id:
+        type: integer
+    required:
+    - items
+    - receipt_date
+    - receipt_ref_no
+    - supplier_id
+    type: object
+  models.ReceiptResult:
+    properties:
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.ReceiptItem'
+        type: array
+      note:
+        type: string
+      receipt_date:
+        type: string
+      receipt_ref_no:
+        type: string
+      stock_receipt_id:
+        type: integer
+      supplier_id:
+        type: integer
+    type: object
+  models.ReceiptSummary:
+    properties:
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      note:
+        type: string
+      receipt_date:
+        type: string
+      receipt_ref_no:
+        type: string
+      stock_receipt_id:
+        type: integer
+      supplier_id:
+        type: integer
+    type: object
   models.SalesByCategory:
     properties:
       category_id:
@@ -2423,6 +2493,98 @@ paths:
       summary: Ubah status aktif shipper (khusus admin)
       tags:
       - Shippers
+  /api/v1/stock-receipts:
+    get:
+      parameters:
+      - default: 20
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.ReceiptSummary'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar penerimaan barang untuk admin dan pemilik
+      tags:
+      - StockReceipts
+    post:
+      consumes:
+      - application/json
+      description: Menambah stok fisik tanpa mengubah reservasi. Replay dalam akun
+        yang sama mengembalikan respons 201 yang tersimpan.
+      parameters:
+      - description: Kunci per akun dan operasi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data penerimaan. Tanggal YYYY-MM-DD
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.ReceiptRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.ReceiptResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Catat penerimaan barang (khusus admin)
+      tags:
+      - StockReceipts
   /api/v1/suppliers:
     get:
       description: Admin/pemilik melihat semua; sales hanya katalog aktif.
