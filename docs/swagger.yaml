@@ -563,6 +563,35 @@ definitions:
       shipper_id:
         type: integer
     type: object
+  models.StockMovement:
+    properties:
+      actor_user_id:
+        type: integer
+      created_at:
+        type: string
+      delta_physical_qty:
+        type: integer
+      delta_reserved_qty:
+        type: integer
+      mutation_id:
+        type: integer
+      mutation_type:
+        type: string
+      note:
+        type: string
+      physical_after:
+        type: integer
+      product_id:
+        type: integer
+      product_name:
+        type: string
+      reference_id:
+        type: string
+      reference_type:
+        type: string
+      reserved_after:
+        type: integer
+    type: object
   models.SuccessResponse:
     properties:
       message:
@@ -2655,6 +2684,75 @@ paths:
       summary: Catat penyesuaian stok (khusus admin)
       tags:
       - StockAdjustments
+  /api/v1/stock-movements:
+    get:
+      description: Urut dari waktu terbaru lalu ID terbesar. Periode inklusif dalam
+        tanggal bisnis Asia/Jakarta. actor_user_id dapat null untuk saldo pembukaan.
+      parameters:
+      - description: ID produk positif
+        in: query
+        name: product_id
+        type: integer
+      - description: Jenis mutasi
+        enum:
+        - OPENING
+        - RECEIPT
+        - ADJUSTMENT_PLUS
+        - ADJUSTMENT_MINUS
+        - ORDER_RESERVE
+        - ORDER_RELEASE
+        - ORDER_SHIP
+        in: query
+        name: mutation_type
+        type: string
+      - description: Tanggal awal YYYY-MM-DD (inklusif)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir YYYY-MM-DD (inklusif)
+        in: query
+        name: date_to
+        type: string
+      - default: 20
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.StockMovement'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat mutasi stok untuk admin dan pemilik
+      tags:
+      - StockMovements
   /api/v1/stock-receipts:
     get:
       parameters:
