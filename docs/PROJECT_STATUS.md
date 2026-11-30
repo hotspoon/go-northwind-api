@@ -20,9 +20,11 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 - Master produk mendukung satuan, harga jual integer rupiah, batas stok minimum, validasi kategori/supplier aktif, dan aktivasi/nonaktivasi. Saldo MVP hanya baca dari API produk. Perubahan produk dan audit atomik. Admin mengisi harga rupiah produk legacy secara manual.
 - Tahap 1 selesai. Admin dapat mengubah status pelanggan, kategori, supplier, dan kurir lewat `PATCH /:id/active` pada masing-masing resource. Create/update memvalidasi nama dan menyimpan audit secara atomik. Pengulangan status tidak menambah audit.
 - `/orders` masih memakai header/detail Northwind legacy. Penulisan khusus admin. Draft MVP beritem, reservasi, dan transisi status belum tersedia. Penghapusan pesanan permanen ditolak.
-- Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API saldo dan penerimaan tersedia. API penyesuaian, riwayat mutasi, dan pembacaan audit belum tersedia. `/reports/sales-summary` memakai `SalesOrders` Completed, waktu `CompletedAt`, dan nilai item neto tanpa ongkir. Laporan lain yang masih tersedia memakai data legacy. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
+- Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API saldo, penerimaan, dan penyesuaian tersedia. API riwayat mutasi dan pembacaan audit belum tersedia. `/reports/sales-summary` memakai `SalesOrders` Completed, waktu `CompletedAt`, dan nilai item neto tanpa ongkir. Laporan lain yang masih tersedia memakai data legacy. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
 
 ## Development dan verifikasi
+
+- Tahap 2C tersedia melalui GET/POST `/api/v1/stock-adjustments`. Tes mencakup batas reservasi, konkurensi, audit rollback, replay, dan koreksi penerimaan. Tes integrasi, `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
 - Tahap 2B tersedia melalui GET/POST `/api/v1/stock-receipts`. Stok fisik, mutasi, audit, dan hasil retry disimpan atomik. Tes khusus, `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
@@ -38,5 +40,5 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan 2C dengan API penyesuaian, lalu 2D dengan riwayat stok.
+1. Lanjutkan 2D dengan API riwayat mutasi stok.
 2. Lanjutkan draft beritem, transisi pesanan dengan mutasi stok atomik, lalu pembacaan audit dan penyelarasan laporan. Gunakan [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).

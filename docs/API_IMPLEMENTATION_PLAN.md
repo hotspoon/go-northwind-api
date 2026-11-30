@@ -38,9 +38,17 @@ POST mewajibkan header `Idempotency-Key` maksimal 128 byte. Scope berlaku per ak
 
 ### 2C. Penyesuaian dan koreksi stok
 
-- [ ] Buat `GET/POST /stock-adjustments`. GET untuk admin/pemilik dan POST khusus admin. Wajibkan tanggal, referensi unik, alasan, dan delta integer nonnol. Jika koreksi penerimaan, hubungkan ke penerimaan asal dan validasi item terhadap penerimaan tersebut.
-- [ ] Dalam satu transaksi, periksa saldo terkini, terapkan delta, simpan mutasi dan audit, serta lindungi retry. Tolak pengurangan yang membuat fisik lebih kecil daripada reservasi.
-- [ ] Uji penambahan, pengurangan sampai batas reservasi, pengurangan melewati batas, referensi invalid, rollback, dan request bersamaan. Riwayat penerimaan asal tetap dapat ditelusuri (AC-14).
+GET mengembalikan header penyesuaian dengan `limit` 1–100 (default 20) dan `offset` mulai 0, diurutkan berdasarkan tanggal lalu ID terbaru. POST mewajibkan `Idempotency-Key` maksimal 128 byte dengan scope per akun dan operasi. Payload identik mengembalikan 201 dan body semula. Perubahan payload dengan kunci sama, referensi duplikat, saldo hilang, atau stok melewati batas menghasilkan 409.
+
+```json
+{"adjustment_ref_no":"ADJ-001","adjustment_date":"2026-11-30","reason":"Koreksi hasil hitung fisik","source_receipt_id":1,"items":[{"product_id":1,"delta_qty":-2}]}
+```
+
+`source_receipt_id` opsional. Jika diisi, semua produk harus tercatat pada penerimaan itu. Delta bisa positif atau negatif. Produk nonaktif dengan saldo masih bisa dikoreksi oleh admin agar stok historis dapat direkonsiliasi.
+
+- [x] Buat `GET/POST /stock-adjustments`. GET untuk admin/pemilik dan POST khusus admin. Wajibkan tanggal, referensi unik, alasan, dan delta integer nonnol. Jika koreksi penerimaan, hubungkan ke penerimaan asal dan validasi item terhadap penerimaan tersebut.
+- [x] Dalam satu transaksi, periksa saldo terkini, terapkan delta, simpan mutasi dan audit, serta lindungi retry. Tolak pengurangan yang membuat fisik lebih kecil daripada reservasi.
+- [x] Uji penambahan, pengurangan sampai batas reservasi, pengurangan melewati batas, referensi invalid, rollback, dan request bersamaan. Riwayat penerimaan asal tetap dapat ditelusuri (AC-14).
 
 ### 2D. Riwayat mutasi dan verifikasi tahap
 

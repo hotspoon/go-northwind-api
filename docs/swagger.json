@@ -2977,6 +2977,147 @@
                 }
             }
         },
+        "/api/v1/stock-adjustments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StockAdjustments"
+                ],
+                "summary": "Daftar penyesuaian stok untuk admin dan pemilik",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Jumlah hasil 1 sampai 100",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Jumlah hasil yang dilewati",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.AdjustmentSummary"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mengubah stok fisik sesuai delta tanpa mengubah reservasi. Replay dalam akun yang sama mengembalikan respons 201 yang tersimpan.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StockAdjustments"
+                ],
+                "summary": "Catat penyesuaian stok (khusus admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Kunci per akun dan operasi, maksimal 128 byte",
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Data penyesuaian. Tanggal YYYY-MM-DD",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.AdjustmentRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.AdjustmentResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/stock-receipts": {
             "get": {
                 "security": [
@@ -3811,6 +3952,110 @@
                 },
                 "username": {
                     "type": "string"
+                }
+            }
+        },
+        "models.AdjustmentItem": {
+            "type": "object",
+            "required": [
+                "delta_qty",
+                "product_id"
+            ],
+            "properties": {
+                "delta_qty": {
+                    "type": "integer"
+                },
+                "product_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.AdjustmentRequest": {
+            "type": "object",
+            "required": [
+                "adjustment_date",
+                "adjustment_ref_no",
+                "items",
+                "reason"
+            ],
+            "properties": {
+                "adjustment_date": {
+                    "type": "string"
+                },
+                "adjustment_ref_no": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/models.AdjustmentItem"
+                    }
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source_receipt_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.AdjustmentResult": {
+            "type": "object",
+            "properties": {
+                "adjustment_date": {
+                    "type": "string"
+                },
+                "adjustment_ref_no": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by_user_id": {
+                    "type": "integer"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.AdjustmentItem"
+                    }
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source_receipt_id": {
+                    "type": "integer"
+                },
+                "stock_adjustment_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.AdjustmentSummary": {
+            "type": "object",
+            "properties": {
+                "adjustment_date": {
+                    "type": "string"
+                },
+                "adjustment_ref_no": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by_user_id": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source_receipt_id": {
+                    "type": "integer"
+                },
+                "stock_adjustment_id": {
+                    "type": "integer"
                 }
             }
         },

@@ -87,6 +87,76 @@ definitions:
       username:
         type: string
     type: object
+  models.AdjustmentItem:
+    properties:
+      delta_qty:
+        type: integer
+      product_id:
+        type: integer
+    required:
+    - delta_qty
+    - product_id
+    type: object
+  models.AdjustmentRequest:
+    properties:
+      adjustment_date:
+        type: string
+      adjustment_ref_no:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/models.AdjustmentItem'
+        maxItems: 100
+        minItems: 1
+        type: array
+      reason:
+        type: string
+      source_receipt_id:
+        type: integer
+    required:
+    - adjustment_date
+    - adjustment_ref_no
+    - items
+    - reason
+    type: object
+  models.AdjustmentResult:
+    properties:
+      adjustment_date:
+        type: string
+      adjustment_ref_no:
+        type: string
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.AdjustmentItem'
+        type: array
+      reason:
+        type: string
+      source_receipt_id:
+        type: integer
+      stock_adjustment_id:
+        type: integer
+    type: object
+  models.AdjustmentSummary:
+    properties:
+      adjustment_date:
+        type: string
+      adjustment_ref_no:
+        type: string
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      reason:
+        type: string
+      source_receipt_id:
+        type: integer
+      stock_adjustment_id:
+        type: integer
+    type: object
   models.AverageOrderValue:
     properties:
       average:
@@ -2493,6 +2563,98 @@ paths:
       summary: Ubah status aktif shipper (khusus admin)
       tags:
       - Shippers
+  /api/v1/stock-adjustments:
+    get:
+      parameters:
+      - default: 20
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.AdjustmentSummary'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar penyesuaian stok untuk admin dan pemilik
+      tags:
+      - StockAdjustments
+    post:
+      consumes:
+      - application/json
+      description: Mengubah stok fisik sesuai delta tanpa mengubah reservasi. Replay
+        dalam akun yang sama mengembalikan respons 201 yang tersimpan.
+      parameters:
+      - description: Kunci per akun dan operasi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data penyesuaian. Tanggal YYYY-MM-DD
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.AdjustmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.AdjustmentResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Catat penyesuaian stok (khusus admin)
+      tags:
+      - StockAdjustments
   /api/v1/stock-receipts:
     get:
       parameters:
