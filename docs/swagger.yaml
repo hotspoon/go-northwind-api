@@ -234,6 +234,129 @@ definitions:
       year_month:
         type: string
     type: object
+  models.DraftAddress:
+    properties:
+      address:
+        type: string
+      city:
+        type: string
+      country:
+        type: string
+      name:
+        type: string
+      postal_code:
+        type: string
+      region:
+        type: string
+    type: object
+  models.DraftInput:
+    properties:
+      customer_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItemInput'
+        type: array
+      required_date:
+        type: string
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+    type: object
+  models.DraftItem:
+    properties:
+      discount_amount_rp:
+        type: integer
+      discount_bps:
+        type: integer
+      line_net_rp:
+        type: integer
+      product_id:
+        type: integer
+      product_name_snapshot:
+        type: string
+      quantity:
+        type: integer
+      unit_name_snapshot:
+        type: string
+      unit_price_rp:
+        type: integer
+    type: object
+  models.DraftItemInput:
+    properties:
+      discount_bps:
+        type: integer
+      product_id:
+        type: integer
+      quantity:
+        type: integer
+    type: object
+  models.DraftResult:
+    properties:
+      customer_id:
+        type: string
+      customer_name_snapshot:
+        type: string
+      grand_total_rp:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItem'
+        type: array
+      items_discount_rp:
+        type: integer
+      items_subtotal_rp:
+        type: integer
+      order_date:
+        type: string
+      order_number:
+        type: string
+      required_date:
+        type: string
+      sales_order_id:
+        type: integer
+      sales_user_id:
+        type: integer
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+      status:
+        type: string
+      version:
+        type: integer
+      warnings:
+        items:
+          $ref: '#/definitions/models.DraftWarning'
+        type: array
+    type: object
+  models.DraftUpdate:
+    properties:
+      customer_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItemInput'
+        type: array
+      required_date:
+        type: string
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+      version:
+        type: integer
+    type: object
+  models.DraftWarning:
+    properties:
+      available_qty:
+        type: integer
+      code:
+        type: string
+      product_id:
+        type: integer
+    type: object
   models.Employee:
     properties:
       address:
@@ -551,6 +674,41 @@ definitions:
         type: string
       total_sales:
         type: number
+    type: object
+  models.SalesOrderDetail:
+    properties:
+      customer_id:
+        type: string
+      customer_name_snapshot:
+        type: string
+      grand_total_rp:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItem'
+        type: array
+      items_discount_rp:
+        type: integer
+      items_subtotal_rp:
+        type: integer
+      order_date:
+        type: string
+      order_number:
+        type: string
+      required_date:
+        type: string
+      sales_order_id:
+        type: integer
+      sales_user_id:
+        type: integer
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+      status:
+        type: string
+      version:
+        type: integer
     type: object
   models.Shipper:
     properties:
@@ -2357,6 +2515,151 @@ paths:
       summary: Top suppliers
       tags:
       - Reports
+  /api/v1/sales-orders:
+    post:
+      consumes:
+      - application/json
+      description: Admin dan sales membuat draft dengan snapshot harga dan peringatan
+        stok tanpa reservasi.
+      parameters:
+      - description: Kunci per akun dan operasi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data draft
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DraftInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.DraftResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat draft pesanan MVP
+      tags:
+      - SalesOrders
+  /api/v1/sales-orders/{id}:
+    get:
+      description: Sales hanya dapat membaca pesanan sendiri. Admin dan pemilik dapat
+        membaca semua pesanan MVP.
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SalesOrderDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail pesanan MVP
+      tags:
+      - SalesOrders
+    put:
+      consumes:
+      - application/json
+      description: Ganti isi draft menggunakan versi terakhir. Konflik versi atau
+        status menghasilkan 409.
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Isi draft lengkap dan versi terakhir
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DraftUpdate'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DraftResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah draft pesanan MVP
+      tags:
+      - SalesOrders
   /api/v1/shippers:
     get:
       description: Admin/pemilik melihat semua; sales hanya katalog aktif.

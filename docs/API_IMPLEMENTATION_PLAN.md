@@ -62,9 +62,54 @@ Untuk transisi, arahkan klien yang membutuhkan saldo operasional ke `GET /invent
 
 ## 3. Draft pesanan MVP
 
-- [ ] Siapkan `POST /orders`, `PUT /orders/:id`, dan pembacaan detail MVP. Tentukan kompatibilitas jalur legacy sebelum mengganti kontrak. Pertahankan histori Northwind dan gunakan akun saat membuat pesanan untuk menentukan penanggung jawab.
-- [ ] Validasi pelanggan dan produk aktif, item unik, kuantitas, serta tanggal. Wajibkan harga rupiah yang sudah ditetapkan untuk produk yang dipilih. Simpan snapshot pelanggan, alamat, dan harga. Hitung diskon serta total integer di backend sesuai FRD.
-- [ ] Uji draft multi-item tanpa mutasi stok, rollback item gagal, replay create, konflik versi, akses lintas sales, serta snapshot tetap saat harga katalog berubah (AC-01, AC-02, AC-08, AC-09, AC-16).
+### 3A. Kontrak pesanan MVP
+
+- [x] Gunakan `/api/v1/sales-orders` untuk data `SalesOrders` dan `SalesOrderItems`. Selama transisi, `/api/v1/orders` tetap melayani kontrak dan histori Northwind. ID dari kedua API berada di ruang yang berbeda. Histori Northwind tidak diberi status Completed otomatis dan tidak memicu mutasi stok.
+- [x] Tetapkan kontrak berikut berdasarkan FR-04, aturan akses FRD, dan kolom migrasi 003. Route dan Swagger tersedia setelah 3B–3D. POST dan PUT menerima maksimal 100 item. Kunci idempotensi maksimal 128 byte.
+
+| Operasi | Izin | Hasil |
+| --- | --- | --- |
+| `POST /api/v1/sales-orders` | Admin dan sales | 201, detail draft baru. Wajib `Idempotency-Key`. |
+| `GET /api/v1/sales-orders/:id` | Admin dan pemilik membaca semua. Sales membaca miliknya. | 200, detail pesanan. Sales menerima 404 untuk ID di luar kepemilikannya. |
+| `PUT /api/v1/sales-orders/:id` | Admin dan sales pemilik draft | 200, detail versi baru. Status selain Draft atau versi lama menghasilkan 409. |
+
+Request POST berisi `customer_id`, `required_date`, `shipping_address`, dan `items`. PUT memakai format yang sama ditambah `version` positif dan merepresentasikan isi draft lengkap. Alamat pengiriman dikirim eksplisit. `name`, `address`, `city`, dan `country` wajib diisi, sedangkan `region` dan `postal_code` opsional. Tanggal memakai `YYYY-MM-DD` dalam zona bisnis Jakarta. Backend menetapkan tanggal pesanan saat create dan mempertahankannya saat update. Tanggal dibutuhkan minimal sama dengan tanggal pesanan.
+
+```json
+{
+  "customer_id": "ALFKI",
+  "required_date": "2026-12-05",
+  "shipping_address": {
+    "name": "Toko Uji",
+    "address": "Jl. Contoh 10",
+    "city": "Jakarta",
+    "country": "Indonesia"
+  },
+  "items": [{"product_id": 1, "quantity": 2}]
+}
+```
+
+- Backend menetapkan nomor pesanan unik, status `Draft`, versi awal 1, dan `sales_user_id` dari akun pembuat. PUT tidak menerima perubahan penanggung jawab. Pelanggan dan produk harus aktif. Item minimal satu, ID produk unik, dan kuantitas berupa integer positif.
+- Backend mengambil nama, satuan, dan `unit_price_rp` dari katalog untuk produk yang baru masuk. Harga rupiah harus sudah ditetapkan. PUT mempertahankan snapshot item yang masih memiliki ID produk sama. Nama pelanggan diambil dari master saat create atau saat pelanggan berubah. Alamat yang dikirim disimpan sebagai snapshot.
+- Admin boleh mengirim `discount_bps` 0–10000 per item dan `shipping_cost_rp` integer nonnegatif. Nilai yang tidak dikirim memakai 0 pada create atau item baru, dan mempertahankan nilai sebelumnya pada update item yang sama atau ongkir yang sudah tercatat. Kiriman kedua field oleh sales ditolak dengan 403, termasuk nilai 0. Perubahan diskon dicatat dalam audit.
+- Respons memuat `sales_order_id`, `order_number`, `status`, `version`, `customer_id`, `sales_user_id`, tanggal, nama pelanggan dan alamat snapshot, serta item. Tiap item memuat ID produk, snapshot nama/satuan, harga satuan, kuantitas, diskon bps, nilai diskon, dan nilai bersih. Total meliputi `items_subtotal_rp`, `items_discount_rp`, `shipping_cost_rp`, dan `grand_total_rp`. Diskon dihitung per baris dengan pembulatan setengah ke atas. Cek overflow sebelum menyimpan integer rupiah.
+- POST dan PUT mengembalikan `warnings` per produk jika stok tersedia kurang atau saldo belum tercatat. Peringatan menggambarkan kondisi saat penyimpanan. Draft tetap tersimpan dan tidak melakukan reservasi. GET detail membaca nilai persisten draft.
+- Kunci idempotensi POST berlaku per akun dan operasi. Payload setara setelah parsing mengembalikan 201 dan respons asli. Payload berbeda dengan kunci sama menghasilkan 409. Header, item, total, audit, dan hasil replay disimpan secara atomik. PUT memeriksa kepemilikan, status, dan versi dalam transaksi yang sama dengan perubahan serta menaikkan versi setelah berhasil.
+- Gunakan 400 untuk format atau aturan input yang tidak valid, termasuk produk/pelanggan tidak tersedia dan harga belum ditetapkan. Gunakan 401 untuk autentikasi gagal, 403 untuk operasi atau field yang dilarang, 404 untuk pesanan tidak ditemukan atau di luar cakupan sales, dan 409 untuk konflik status, versi, atau idempotensi.
+
+### 3B. Buat draft beritem
+
+- [x] Implementasikan POST beserta snapshot, kalkulasi rupiah, peringatan stok, dan audit. Uji draft multi-item tanpa mutasi stok, pembulatan, validasi role, rollback item/audit, dan replay (AC-01, AC-02).
+
+### 3C. Baca detail dan cek kepemilikan
+
+- [x] Implementasikan GET detail dengan item, snapshot, total, serta versi. Uji izin semua role dan penolakan akses lintas sales (AC-08).
+
+### 3D. Ubah draft dengan versi
+
+- [x] Implementasikan PUT. Uji konflik versi, pembatasan status dan role, serta snapshot tetap setelah harga katalog berubah (AC-09, AC-16). Verifikasi regresi, Swagger, dan checklist Tahap 3.
+
+Verifikasi Tahap 3 lulus pada SQLite sementara melalui `TestDraftCreate`, `TestDraftDetailOwnership`, dan `TestDraftUpdateVersionAndSnapshots`. Regresi, vet, dan Swagger lulus. Tahap 4 akan menambahkan transisi pada resource MVP `/sales-orders/:id`.
 
 ## 4. Transisi dan pengiriman
 

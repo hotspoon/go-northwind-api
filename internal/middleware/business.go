@@ -27,7 +27,8 @@ func BusinessPolicy(db *sql.DB) gin.HandlerFunc {
 		read := c.Request.Method == http.MethodGet
 		if !read {
 
-			if actor.Role == "owner" || actor.Role == "sales" && !(resource == "customers" && (c.Request.Method == http.MethodPost || c.Request.Method == http.MethodPut)) {
+			salesWrite := (resource == "customers" || resource == "sales-orders") && (c.Request.Method == http.MethodPost || c.Request.Method == http.MethodPut)
+			if actor.Role == "owner" || actor.Role == "sales" && !salesWrite {
 				c.AbortWithStatusJSON(403, gin.H{"error": "forbidden"})
 				return
 			}
@@ -55,7 +56,7 @@ func BusinessPolicy(db *sql.DB) gin.HandlerFunc {
 		}
 		if actor.Role == "sales" && read {
 			switch resource {
-			case "products", "categories", "suppliers", "shippers", "customers", "orders":
+			case "products", "categories", "suppliers", "shippers", "customers", "orders", "sales-orders":
 			case "reports":
 				if !strings.HasSuffix(c.FullPath(), "/reports/sales-summary") {
 					c.AbortWithStatusJSON(403, gin.H{"error": "forbidden"})
