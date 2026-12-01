@@ -41,8 +41,8 @@ func scanProduct(row productScanner) (models.Product, error) {
 	}
 	return p, nil
 }
-func (r *ProductRepository) GetAllProducts(ctx context.Context) ([]models.Product, error) {
-	rows, err := r.DB.QueryContext(ctx, productSelect+` WHERE (?=0 OR `+productActive+`) ORDER BY p.ProductID`, access.SalesScope(ctx))
+func (r *ProductRepository) GetAllProducts(ctx context.Context, f CatalogFilter) ([]models.Product, error) {
+	rows, err := r.DB.QueryContext(ctx, productSelect+` WHERE (?1=0 OR `+productActive+`) AND (?2 IS NULL OR (`+productActive+`)=?2) AND (?3='' OR instr(lower(p.ProductName),lower(?3))>0) AND (?4=0 OR p.CategoryID=?4) AND (?5 IS NULL OR (b.PhysicalQty-b.ReservedQty<=COALESCE(p.ReorderLevel,0))=?5) ORDER BY p.ProductID LIMIT ?6 OFFSET ?7`, access.SalesScope(ctx), f.Active, f.Search, f.CategoryID, f.LowStock, f.Limit, f.Offset)
 	if err != nil {
 		return nil, err
 	}

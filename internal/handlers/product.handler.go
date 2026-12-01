@@ -78,13 +78,24 @@ func productError(c *gin.Context, err error) {
 // @Tags Products
 // @Produce json
 // @Security BearerAuth
+// @Param q query string false "Pencarian nama"
+// @Param is_active query boolean false "Status aktif"
+// @Param category_id query int false "Kategori"
+// @Param low_stock query boolean false "Stok tersedia mencapai batas minimum"
+// @Param limit query int false "Ukuran halaman" default(20)
+// @Param offset query int false "Jumlah hasil dilewati" default(0)
+// @Failure 400 {object} models.ErrorResponse
 // @Success 200 {array} models.Product
 // @Failure 401 {object} models.ErrorResponse
 // @Failure 403 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/products [get]
 func (h *ProductHandler) GetAll(c *gin.Context) {
-	result, err := h.Repo.GetAllProducts(c.Request.Context())
+	filter, ok := catalogFilter(c, true)
+	if !ok {
+		return
+	}
+	result, err := h.Repo.GetAllProducts(c.Request.Context(), filter)
 	if err != nil {
 		productError(c, err)
 		return

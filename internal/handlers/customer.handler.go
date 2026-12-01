@@ -52,11 +52,20 @@ func (h *CustomerHandler) SetActive(c *gin.Context) {
 // @Security BearerAuth
 // @Failure 401 {object} models.ErrorResponse
 // @Failure 403 {object} models.ErrorResponse
+// @Param q query string false "Pencarian nama"
+// @Param is_active query boolean false "Status aktif"
+// @Param limit query int false "Ukuran halaman" default(20)
+// @Param offset query int false "Jumlah hasil dilewati" default(0)
+// @Failure 400 {object} models.ErrorResponse
 // @Success 200 {array} models.Customer
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/customers [get]
 func (h *CustomerHandler) GetAll(c *gin.Context) {
-	customers, err := h.Repo.GetAllCustomers(c.Request.Context())
+	filter, ok := catalogFilter(c, false)
+	if !ok {
+		return
+	}
+	customers, err := h.Repo.GetAllCustomers(c.Request.Context(), filter)
 	if err != nil {
 		userError(c, err)
 		return

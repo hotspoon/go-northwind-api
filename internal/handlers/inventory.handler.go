@@ -45,6 +45,7 @@ func inventoryBool(c *gin.Context, key string) (*bool, bool) {
 // @Failure 403 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/inventory [get]
+// @Router /api/v1/reports/inventory-status [get]
 func (h *InventoryHandler) List(c *gin.Context) {
 	active, activeOK := inventoryBool(c, "is_active")
 	low, lowOK := inventoryBool(c, "low_stock")
