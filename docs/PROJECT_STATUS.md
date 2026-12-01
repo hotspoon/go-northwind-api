@@ -1,6 +1,6 @@
 # Status proyek
 
-Terakhir diperbarui 30 November 2026.
+Terakhir diperbarui 1 Desember 2026.
 
 ## Mulai dari sini
 
@@ -19,10 +19,12 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 - Akun dan sesi tersedia. Middleware memeriksa akun aktif dan role terkini. Manajemen akun khusus admin. Pemilik hanya baca. Sales dibatasi ke katalog dan pelanggan aktif, perubahan pelanggan tanggung jawabnya, serta pesanan sendiri dan ringkasannya.
 - Master produk mendukung satuan, harga jual integer rupiah, batas stok minimum, validasi kategori/supplier aktif, dan aktivasi/nonaktivasi. Saldo MVP hanya baca dari API produk. Perubahan produk dan audit atomik. Admin mengisi harga rupiah produk legacy secara manual.
 - Tahap 1 selesai. Admin dapat mengubah status pelanggan, kategori, supplier, dan kurir lewat `PATCH /:id/active` pada masing-masing resource. Create/update memvalidasi nama dan menyimpan audit secara atomik. Pengulangan status tidak menambah audit.
-- `/orders` masih memakai header/detail Northwind legacy. Penulisan khusus admin. Draft MVP beritem, reservasi, dan transisi status belum tersedia. Penghapusan pesanan permanen ditolak.
+- Tahap 3 selesai. Draft MVP dibuat, dibaca, dan diubah lewat `/sales-orders` dengan item, snapshot, total rupiah, audit, dan kontrol versi. Draft memberi peringatan stok tanpa reservasi. `/orders` tetap melayani histori Northwind dengan penulisan legacy khusus admin.
 - Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API saldo, penerimaan, penyesuaian, dan riwayat mutasi tersedia. API pembacaan audit belum tersedia. `/reports/sales-summary` memakai `SalesOrders` Completed, waktu `CompletedAt`, dan nilai item neto tanpa ongkir. Laporan lain yang masih tersedia memakai data legacy. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
 
 ## Development dan verifikasi
+
+- Tes 3B–3D lulus (retry, rollback, kepemilikan, snapshot, uang, dan konflik versi bersamaan). `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
 - Tahap 2D menyediakan GET `/api/v1/stock-movements` untuk admin/pemilik. Tes filter tanggal Jakarta, pagination, akses, dan rekonsiliasi saldo lulus. `go test ./...`, `go vet ./...`, dan Swagger tahap 2 lulus. Klien laporan stok legacy perlu beralih ke `/inventory` sebelum route lama dipensiunkan.
 
@@ -42,4 +44,5 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan tahap 3 dengan draft beritem, lalu transisi pesanan dengan mutasi stok atomik, pembacaan audit, dan penyelarasan laporan. Gunakan [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).
+1. Lanjutkan Tahap 4 dengan konfirmasi dan reservasi atomik pada pesanan MVP, lalu pembatalan, pengiriman, dan penyelesaian.
+2. Lanjutkan pembacaan audit dan penyelarasan laporan sesuai [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).

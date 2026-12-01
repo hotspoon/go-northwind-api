@@ -90,4 +90,8 @@ func Register(e *gin.Engine, d Deps) {
 	protected.POST("/stock-adjustments", middleware.RequireAdmin(), adjustmentHandler.Create)
 	movementHandler := &handlers.StockMovementHandler{Repo: &repositories.StockMovementRepository{DB: d.DB}}
 	protected.GET("/stock-movements", movementHandler.List)
+	draftHandler := &handlers.DraftHandler{Repo: &repositories.DraftRepository{DB: d.DB}}
+	protected.POST("/sales-orders", draftHandler.Create)
+	protected.GET("/sales-orders/:id", draftHandler.Get)
+	protected.PUT("/sales-orders/:id", draftHandler.Update)
 }
