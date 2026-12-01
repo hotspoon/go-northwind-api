@@ -22,7 +22,11 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 - Tahap 3 selesai. Draft MVP dibuat, dibaca, dan diubah lewat `/sales-orders` dengan item, snapshot, total rupiah, audit, dan kontrol versi. Draft memberi peringatan stok tanpa reservasi. `/orders` tetap melayani histori Northwind dengan penulisan legacy khusus admin.
 - Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API saldo, penerimaan, penyesuaian, dan riwayat mutasi tersedia. API pembacaan audit belum tersedia. `/reports/sales-summary` memakai `SalesOrders` Completed, waktu `CompletedAt`, dan nilai item neto tanpa ongkir. Laporan lain yang masih tersedia memakai data legacy. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
 
+- Tahap 4 selesai. Admin dapat konfirmasi, batal, kirim, dan selesaikan pesanan MVP. Status, riwayat, stok, audit, dan hasil retry tersimpan atomik. Detail pesanan menampilkan riwayat transisi.
+
 ## Development dan verifikasi
+
+- Tes Tahap 4 lulus untuk perebutan stok, rollback audit, relasi nonaktif, validasi waktu, dan retry. Regresi `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
 - Tes 3B–3D lulus (retry, rollback, kepemilikan, snapshot, uang, dan konflik versi bersamaan). `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
@@ -44,5 +48,4 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan Tahap 4 dengan konfirmasi dan reservasi atomik pada pesanan MVP, lalu pembatalan, pengiriman, dan penyelesaian.
-2. Lanjutkan pembacaan audit dan penyelarasan laporan sesuai [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).
+1. Lanjutkan Tahap 5 dengan pembacaan audit, penyelarasan laporan, dan pengujian alur penerimaan MVP sesuai [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).

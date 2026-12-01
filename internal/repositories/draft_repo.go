@@ -215,6 +215,9 @@ func (r *DraftRepository) Get(ctx context.Context, id int64) (models.SalesOrderD
 	if err != nil {
 		return models.SalesOrderDetail{}, err
 	}
+	if err := readOrderHistory(ctx, tx, &result); err != nil {
+		return models.SalesOrderDetail{}, err
+	}
 	return result, tx.Commit()
 }
 
@@ -224,9 +227,11 @@ func readSalesOrder(ctx context.Context, db draftReader, id int64) (models.Sales
 	scope := access.SalesScope(ctx)
 	err := db.QueryRowContext(ctx, `SELECT SalesOrderID,OrderNumber,Status,Version,CustomerID,SalesUserID,OrderDate,RequiredDate,CustomerNameSnapshot,
  ShipNameSnapshot,ShipAddressSnapshot,ShipCitySnapshot,ShipCountrySnapshot,ShipRegionSnapshot,ShipPostalCodeSnapshot,
- ItemsSubtotalRp,ItemsDiscountRp,ShippingCostRp,GrandTotalRp FROM SalesOrders WHERE SalesOrderID=? AND (?=0 OR SalesUserID=?)`, id, scope, scope).
+ ItemsSubtotalRp,ItemsDiscountRp,ShippingCostRp,GrandTotalRp,ConfirmedAt,ShippedAt,CompletedAt,CancelledAt,CancelReason,ShipperID,ShippingRefNo
+ FROM SalesOrders WHERE SalesOrderID=? AND (?=0 OR SalesUserID=?)`, id, scope, scope).
 		Scan(&order.ID, &order.OrderNumber, &order.Status, &order.Version, &order.CustomerID, &order.SalesUserID, &order.OrderDate, &order.RequiredDate, &order.CustomerNameSnapshot,
-			&a.Name, &a.Address, &a.City, &a.Country, &a.Region, &a.PostalCode, &order.ItemsSubtotalRp, &order.ItemsDiscountRp, &order.ShippingCostRp, &order.GrandTotalRp)
+			&a.Name, &a.Address, &a.City, &a.Country, &a.Region, &a.PostalCode, &order.ItemsSubtotalRp, &order.ItemsDiscountRp, &order.ShippingCostRp, &order.GrandTotalRp,
+			&order.ConfirmedAt, &order.ShippedAt, &order.CompletedAt, &order.CancelledAt, &order.CancelReason, &order.ShipperID, &order.ShippingRefNo)
 	if err != nil {
 		return order, err
 	}

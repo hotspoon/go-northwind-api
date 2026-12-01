@@ -94,4 +94,9 @@ func Register(e *gin.Engine, d Deps) {
 	protected.POST("/sales-orders", draftHandler.Create)
 	protected.GET("/sales-orders/:id", draftHandler.Get)
 	protected.PUT("/sales-orders/:id", draftHandler.Update)
+	transitions := protected.Group("/sales-orders/:id", middleware.RequireAdmin())
+	transitions.POST("/confirm", draftHandler.Confirm)
+	transitions.POST("/cancel", draftHandler.Cancel)
+	transitions.POST("/ship", draftHandler.Ship)
+	transitions.POST("/complete", draftHandler.Complete)
 }

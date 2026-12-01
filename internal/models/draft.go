@@ -46,21 +46,29 @@ type DraftWarning struct {
 }
 
 type SalesOrderDetail struct {
-	ID                   int64        `json:"sales_order_id"`
-	OrderNumber          string       `json:"order_number"`
-	Status               string       `json:"status"`
-	Version              int64        `json:"version"`
-	CustomerID           string       `json:"customer_id"`
-	SalesUserID          int64        `json:"sales_user_id"`
-	OrderDate            string       `json:"order_date"`
-	RequiredDate         string       `json:"required_date"`
-	CustomerNameSnapshot string       `json:"customer_name_snapshot"`
-	ShippingAddress      DraftAddress `json:"shipping_address"`
-	Items                []DraftItem  `json:"items"`
-	ItemsSubtotalRp      int64        `json:"items_subtotal_rp"`
-	ItemsDiscountRp      int64        `json:"items_discount_rp"`
-	ShippingCostRp       int64        `json:"shipping_cost_rp"`
-	GrandTotalRp         int64        `json:"grand_total_rp"`
+	ConfirmedAt          *string                 `json:"confirmed_at"`
+	ShippedAt            *string                 `json:"shipped_at"`
+	CompletedAt          *string                 `json:"completed_at"`
+	CancelledAt          *string                 `json:"cancelled_at"`
+	CancelReason         *string                 `json:"cancel_reason"`
+	ShipperID            *int64                  `json:"shipper_id"`
+	ShippingRefNo        *string                 `json:"shipping_ref_no"`
+	StatusHistory        []SalesOrderStatusEvent `json:"status_history,omitempty"`
+	ID                   int64                   `json:"sales_order_id"`
+	OrderNumber          string                  `json:"order_number"`
+	Status               string                  `json:"status"`
+	Version              int64                   `json:"version"`
+	CustomerID           string                  `json:"customer_id"`
+	SalesUserID          int64                   `json:"sales_user_id"`
+	OrderDate            string                  `json:"order_date"`
+	RequiredDate         string                  `json:"required_date"`
+	CustomerNameSnapshot string                  `json:"customer_name_snapshot"`
+	ShippingAddress      DraftAddress            `json:"shipping_address"`
+	Items                []DraftItem             `json:"items"`
+	ItemsSubtotalRp      int64                   `json:"items_subtotal_rp"`
+	ItemsDiscountRp      int64                   `json:"items_discount_rp"`
+	ShippingCostRp       int64                   `json:"shipping_cost_rp"`
+	GrandTotalRp         int64                   `json:"grand_total_rp"`
 }
 
 type DraftResult struct {

@@ -113,9 +113,20 @@ Verifikasi Tahap 3 lulus pada SQLite sementara melalui `TestDraftCreate`, `TestD
 
 ## 4. Transisi dan pengiriman
 
-- [ ] `POST /orders/:id/confirm` mereservasi seluruh item secara atomik. `POST /orders/:id/cancel` hanya untuk Draft/Confirmed, dengan alasan dan pelepasan reservasi jika diperlukan.
-- [ ] `POST /orders/:id/ship` mengurangi fisik dan reservasi sekaligus. `POST /orders/:id/complete` mencatat waktu selesai. Simpan status, saldo, mutasi, dan audit yang relevan dalam satu transaksi. Lindungi retry dan tolak perubahan mundur atau edit item setelah konfirmasi.
-- [ ] Uji dua pesanan masing-masing 6 dengan fisik 10. Hanya satu konfirmasi berhasil. Setelah konfirmasi, fisik 10, reservasi 6, tersedia 4. Cabang pembatalan menghasilkan fisik 10 dan reservasi 0. Cabang pengiriman menghasilkan fisik 4 dan reservasi 0, termasuk setelah retry. Uji penolakan konfirmasi untuk produk yang dinonaktifkan (AC-03–AC-07, AC-13).
+Keempat aksi memakai `POST /api/v1/sales-orders/:id/{aksi}`, khusus admin, dan mewajibkan `Idempotency-Key`. Scope per akun, pesanan, dan aksi. Retry identik mengembalikan 200 dan hasil asli. Kunci yang sama dengan payload berbeda atau aksi yang tidak cocok dengan status menghasilkan 409.
+
+| Aksi | Status asal | Body dan hasil |
+| --- | --- | --- |
+| `confirm` | Draft | Body kosong atau `{}`. Validasi pelanggan dan produk aktif serta reservasi semua item. |
+| `cancel` | Draft atau Confirmed | `reason` wajib. Reservasi dilepas jika asalnya Confirmed. |
+| `ship` | Confirmed | `shipper_id` aktif, `shipped_at` RFC3339, `shipping_ref_no` opsional. Fisik dan reservasi turun bersamaan. |
+| `complete` | Shipped | `completed_at` RFC3339 sebagai waktu penerimaan. Waktu tidak boleh mendahului pengiriman atau berada di masa depan. |
+
+Backend menyimpan timestamp dalam UTC. Waktu kirim tidak boleh mendahului konfirmasi atau berada di masa depan. Versi bertambah pada setiap transisi. Detail pesanan menampilkan informasi pengiriman, penyelesaian, pembatalan, dan riwayat status. Gunakan skema yang tersedia.
+
+- [x] `POST /sales-orders/:id/confirm` mereservasi seluruh item secara atomik. `POST /sales-orders/:id/cancel` hanya untuk Draft/Confirmed, dengan alasan dan pelepasan reservasi jika diperlukan.
+- [x] `POST /sales-orders/:id/ship` mengurangi fisik dan reservasi sekaligus. `POST /sales-orders/:id/complete` mencatat waktu selesai. Simpan status, saldo, mutasi, dan audit yang relevan dalam satu transaksi. Lindungi retry dan tolak perubahan mundur atau edit item setelah konfirmasi.
+- [x] Uji dua pesanan masing-masing 6 dengan fisik 10. Hanya satu konfirmasi berhasil. Setelah konfirmasi, fisik 10, reservasi 6, tersedia 4. Cabang pembatalan menghasilkan fisik 10 dan reservasi 0. Cabang pengiriman menghasilkan fisik 4 dan reservasi 0, termasuk setelah retry. Uji penolakan konfirmasi untuk produk yang dinonaktifkan (AC-03–AC-07, AC-13).
 
 ## 5. Audit, laporan, dan penerimaan MVP
 
