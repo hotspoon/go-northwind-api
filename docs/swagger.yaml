@@ -157,10 +157,42 @@ definitions:
       stock_adjustment_id:
         type: integer
     type: object
+  models.AuditEntry:
+    properties:
+      action:
+        type: string
+      actor_user_id:
+        type: integer
+      audit_log_id:
+        type: integer
+      correlation_id:
+        type: string
+      created_at:
+        type: string
+      metadata:
+        type: object
+      object_id:
+        type: string
+      object_type:
+        type: string
+    type: object
   models.AverageOrderValue:
     properties:
-      average:
-        type: number
+      average_rp:
+        type: integer
+    type: object
+  models.BusinessDashboard:
+    properties:
+      active_orders:
+        items:
+          $ref: '#/definitions/models.OrderStatusSummary'
+        type: array
+      completed_sales:
+        $ref: '#/definitions/models.CompletedSalesSummary'
+      low_stock:
+        items:
+          $ref: '#/definitions/models.InventoryItem'
+        type: array
     type: object
   models.Category:
     properties:
@@ -189,9 +221,13 @@ definitions:
         type: string
       total_customers:
         type: integer
+      total_order_value_rp:
+        type: integer
       total_orders:
         type: integer
       total_revenue_rp:
+        type: integer
+      total_shipping_rp:
         type: integer
     type: object
   models.Customer:
@@ -229,7 +265,7 @@ definitions:
         description: running total
         type: integer
       new_customers:
-        description: first time placing an order that month
+        description: first completion in that month
         type: integer
       year_month:
         type: string
@@ -442,28 +478,12 @@ definitions:
       reserved_qty:
         type: integer
     type: object
-  models.InventoryStatus:
-    properties:
-      product_id:
-        type: integer
-      product_name:
-        type: string
-      reorder_level:
-        type: integer
-      status:
-        description: '"OK", "LOW", "OUT"'
-        type: string
-      units_in_stock:
-        type: integer
-      units_on_order:
-        type: integer
-    type: object
   models.MonthlySales:
     properties:
       orders:
         type: integer
       total_sales:
-        type: number
+        type: integer
       year_month:
         description: e.g. 1997-01
         type: string
@@ -538,7 +558,7 @@ definitions:
       count:
         type: integer
       status:
-        description: '"Pending", "Shipped", "Late"'
+        description: Status pesanan MVP
         type: string
     type: object
   models.Paginated-models_Order:
@@ -682,7 +702,7 @@ definitions:
       category_name:
         type: string
       total_sales:
-        type: number
+        type: integer
     type: object
   models.SalesByEmployee:
     properties:
@@ -691,7 +711,7 @@ definitions:
       employee_name:
         type: string
       total_sales:
-        type: number
+        type: integer
     type: object
   models.SalesOrderCancel:
     properties:
@@ -753,6 +773,29 @@ definitions:
         items:
           $ref: '#/definitions/models.SalesOrderStatusEvent'
         type: array
+      version:
+        type: integer
+    type: object
+  models.SalesOrderListItem:
+    properties:
+      customer_id:
+        type: string
+      customer_name_snapshot:
+        type: string
+      grand_total_rp:
+        type: integer
+      order_date:
+        type: string
+      order_number:
+        type: string
+      required_date:
+        type: string
+      sales_order_id:
+        type: integer
+      sales_user_id:
+        type: integer
+      status:
+        type: string
       version:
         type: integer
     type: object
@@ -870,10 +913,12 @@ definitions:
       customer_id:
         type: string
       total_purchase:
-        type: number
+        type: integer
     type: object
   models.TopProduct:
     properties:
+      net_sales_rp:
+        type: integer
       product_id:
         type: integer
       product_name:
@@ -890,7 +935,7 @@ definitions:
       total_qty:
         type: integer
       total_sales:
-        type: number
+        type: integer
     type: object
   repositories.UserProfile:
     properties:
@@ -909,6 +954,73 @@ info:
   title: Northwind API
   version: "1.0"
 paths:
+  /api/v1/audit-logs:
+    get:
+      parameters:
+      - description: Aksi persis
+        in: query
+        name: action
+        type: string
+      - description: Jenis objek
+        in: query
+        name: object_type
+        type: string
+      - description: ID objek
+        in: query
+        name: object_id
+        type: string
+      - description: ID pelaku
+        in: query
+        name: actor_user_id
+        type: integer
+      - description: Tanggal awal Jakarta, inklusif
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif
+        in: query
+        name: date_to
+        type: string
+      - default: 20
+        description: Ukuran halaman 1–100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.AuditEntry'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat audit untuk admin dan pemilik
+      tags:
+      - Audit
   /api/v1/auth/login:
     post:
       consumes:
@@ -1256,6 +1368,25 @@ paths:
   /api/v1/customers:
     get:
       description: Returns a list of all customers
+      parameters:
+      - description: Pencarian nama
+        in: query
+        name: q
+        type: string
+      - description: Status aktif
+        in: query
+        name: is_active
+        type: boolean
+      - default: 20
+        description: Ukuran halaman
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil dilewati
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -1265,6 +1396,10 @@ paths:
             items:
               $ref: '#/definitions/models.Customer'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -1970,6 +2105,33 @@ paths:
       description: 'Admin/pemilik melihat semua; sales hanya aktif. Harga legacy tidak
         dikonversi: unit_price_rp/unit_name dapat null dan catalog_ready=false. Stok
         hanya baca dari InventoryBalances.'
+      parameters:
+      - description: Pencarian nama
+        in: query
+        name: q
+        type: string
+      - description: Status aktif
+        in: query
+        name: is_active
+        type: boolean
+      - description: Kategori
+        in: query
+        name: category_id
+        type: integer
+      - description: Stok tersedia mencapai batas minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - default: 20
+        description: Ukuran halaman
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil dilewati
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -1979,6 +2141,10 @@ paths:
             items:
               $ref: '#/definitions/models.Product'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2310,7 +2476,23 @@ paths:
       - Products
   /api/v1/reports/average-order-value:
     get:
-      description: Returns the average value of orders
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2318,6 +2500,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.AverageOrderValue'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2328,12 +2514,11 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Average order value
+      summary: Rata-rata nilai item neto per pesanan Completed dalam rupiah bulat
       tags:
       - Reports
   /api/v1/reports/customer-growth:
     get:
-      description: Returns customer growth over time
       produces:
       - application/json
       responses:
@@ -2353,21 +2538,42 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Customer growth
+      summary: Jumlah pelanggan baru berdasarkan penyelesaian pertama
       tags:
       - Reports
-  /api/v1/reports/inventory-status:
+  /api/v1/reports/dashboard:
     get:
-      description: Returns current inventory levels and status
+      description: Periode berlaku untuk penjualan Completed. Pesanan aktif dan stok
+        rendah mencerminkan kondisi saat ini. Daftar stok rendah berisi maksimal 20
+        produk aktif pertama berdasarkan ID.
+      parameters:
+      - description: Tanggal mulai Jakarta inklusif
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta inklusif
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif RFC3339 inklusif
+        in: query
+        name: from
+        type: string
+      - description: Alternatif RFC3339 eksklusif
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/models.InventoryStatus'
-            type: array
+            $ref: '#/definitions/models.BusinessDashboard'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2378,12 +2584,81 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Inventory status
+      summary: Dashboard operasional perusahaan
       tags:
       - Reports
+  /api/v1/reports/inventory-status:
+    get:
+      description: Urut berdasarkan ID produk. Saldo dan indikator bernilai null jika
+        saldo belum tersedia. Filter low_stock mengabaikan produk tanpa saldo.
+      parameters:
+      - description: Filter status produk
+        in: query
+        name: is_active
+        type: boolean
+      - description: Filter stok tersedia kurang dari atau sama dengan batas minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - default: 50
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.InventoryItem'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar saldo persediaan untuk admin dan pemilik
+      tags:
+      - Inventory
   /api/v1/reports/monthly-sales:
     get:
-      description: Returns sales totals grouped by month
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2393,6 +2668,10 @@ paths:
             items:
               $ref: '#/definitions/models.MonthlySales'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2403,12 +2682,11 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Monthly sales
+      summary: Penjualan neto per bulan Jakarta
       tags:
       - Reports
   /api/v1/reports/order-status-summary:
     get:
-      description: Returns a breakdown of orders by status
       produces:
       - application/json
       responses:
@@ -2428,12 +2706,28 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Order status summary
+      summary: Jumlah pesanan MVP per status
       tags:
       - Reports
   /api/v1/reports/sales-by-category:
     get:
-      description: Returns sales report grouped by category
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2443,6 +2737,10 @@ paths:
             items:
               $ref: '#/definitions/models.SalesByCategory'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2453,12 +2751,28 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Sales by category
+      summary: Penjualan neto berdasarkan kategori produk saat ini
       tags:
       - Reports
   /api/v1/reports/sales-by-employee:
     get:
-      description: Returns sales report grouped by employee
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2468,6 +2782,10 @@ paths:
             items:
               $ref: '#/definitions/models.SalesByEmployee'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2478,20 +2796,25 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Sales by employee
+      summary: Penjualan neto berdasarkan pengguna sales
       tags:
       - Reports
   /api/v1/reports/sales-summary:
     get:
-      description: Ringkasan Completed berdasarkan CompletedAt; nilai item setelah
-        diskon, tanpa ongkir. Sales hanya miliknya; admin/pemilik semua. Parameter
-        from/to RFC3339 memakai interval [from,to).
       parameters:
-      - description: Waktu selesai mulai (RFC3339, inklusif)
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
         in: query
         name: from
         type: string
-      - description: Waktu selesai akhir (RFC3339, eksklusif)
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
         in: query
         name: to
         type: string
@@ -2516,12 +2839,28 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Sales summary
+      summary: Ringkasan Completed setelah diskon dengan ongkos kirim terpisah
       tags:
       - Reports
   /api/v1/reports/top-customers:
     get:
-      description: Returns customers with the highest total purchases
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2531,6 +2870,10 @@ paths:
             items:
               $ref: '#/definitions/models.TopCustomer'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2541,12 +2884,28 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Top customers by total purchases
+      summary: Pelanggan teratas berdasarkan penjualan neto
       tags:
       - Reports
   /api/v1/reports/top-products:
     get:
-      description: Returns products with the highest sales
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2556,6 +2915,10 @@ paths:
             items:
               $ref: '#/definitions/models.TopProduct'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2566,12 +2929,28 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Top selling products
+      summary: Produk terlaris berdasarkan jumlah terjual
       tags:
       - Reports
   /api/v1/reports/top-suppliers:
     get:
-      description: Returns suppliers ranked by performance or volume
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -2581,6 +2960,10 @@ paths:
             items:
               $ref: '#/definitions/models.TopSupplier'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -2591,10 +2974,78 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Top suppliers
+      summary: Penjualan neto berdasarkan supplier produk saat ini
       tags:
       - Reports
   /api/v1/sales-orders:
+    get:
+      parameters:
+      - description: Cari nomor pesanan, referensi kirim, atau nama pelanggan
+        in: query
+        name: q
+        type: string
+      - description: Status
+        enum:
+        - Draft
+        - Confirmed
+        - Shipped
+        - Completed
+        - Cancelled
+        in: query
+        name: status
+        type: string
+      - description: Filter ID penanggung jawab
+        in: query
+        name: sales_user_id
+        type: integer
+      - description: Tanggal pesanan awal, inklusif
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal pesanan akhir, inklusif
+        in: query
+        name: date_to
+        type: string
+      - default: 20
+        description: Ukuran halaman 1–100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.SalesOrderListItem'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar pesanan MVP sesuai cakupan akun
+      tags:
+      - SalesOrders
     post:
       consumes:
       - application/json

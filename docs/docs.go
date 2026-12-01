@@ -15,6 +15,109 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/v1/audit-logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Audit"
+                ],
+                "summary": "Riwayat audit untuk admin dan pemilik",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Aksi persis",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Jenis objek",
+                        "name": "object_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID objek",
+                        "name": "object_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "ID pelaku",
+                        "name": "actor_user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal awal Jakarta, inklusif",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Ukuran halaman 1–100",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.AuditEntry"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/login": {
             "post": {
                 "description": "Login dengan username dan password. Mengembalikan access token dan refresh token.",
@@ -563,6 +666,34 @@ const docTemplate = `{
                     "Customers"
                 ],
                 "summary": "Get all customers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pencarian nama",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Status aktif",
+                        "name": "is_active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Ukuran halaman",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Jumlah hasil dilewati",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -571,6 +702,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.Customer"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -1662,6 +1799,46 @@ const docTemplate = `{
                     "Products"
                 ],
                 "summary": "Daftar produk MVP",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pencarian nama",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Status aktif",
+                        "name": "is_active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Kategori",
+                        "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Stok tersedia mencapai batas minimum",
+                        "name": "low_stock",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Ukuran halaman",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Jumlah hasil dilewati",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1670,6 +1847,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.Product"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2171,19 +2354,50 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the average value of orders",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Average order value",
+                "summary": "Rata-rata nilai item neto per pesanan Completed dalam rupiah bulat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/models.AverageOrderValue"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2208,14 +2422,13 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns customer growth over time",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Customer growth",
+                "summary": "Jumlah pelanggan baru berdasarkan penyelesaian pertama",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2241,29 +2454,58 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/reports/inventory-status": {
+        "/api/v1/reports/dashboard": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns current inventory levels and status",
+                "description": "Periode berlaku untuk penjualan Completed. Pesanan aktif dan stok rendah mencerminkan kondisi saat ini. Daftar stok rendah berisi maksimal 20 produk aktif pertama berdasarkan ID.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Inventory status",
+                "summary": "Dashboard operasional perusahaan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta inklusif",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta inklusif",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif RFC3339 inklusif",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif RFC3339 eksklusif",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.InventoryStatus"
-                            }
+                            "$ref": "#/definitions/models.BusinessDashboard"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2281,6 +2523,86 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/reports/inventory-status": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Urut berdasarkan ID produk. Saldo dan indikator bernilai null jika saldo belum tersedia. Filter low_stock mengabaikan produk tanpa saldo.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Daftar saldo persediaan untuk admin dan pemilik",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Filter status produk",
+                        "name": "is_active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Filter stok tersedia kurang dari atau sama dengan batas minimum",
+                        "name": "low_stock",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 50,
+                        "description": "Jumlah hasil 1 sampai 100",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Jumlah hasil yang dilewati",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.InventoryItem"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/reports/monthly-sales": {
             "get": {
                 "security": [
@@ -2288,14 +2610,39 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns sales totals grouped by month",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Monthly sales",
+                "summary": "Penjualan neto per bulan Jakarta",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2304,6 +2651,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.MonthlySales"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2328,14 +2681,13 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns a breakdown of orders by status",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Order status summary",
+                "summary": "Jumlah pesanan MVP per status",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2368,14 +2720,39 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns sales report grouped by category",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Sales by category",
+                "summary": "Penjualan neto berdasarkan kategori produk saat ini",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2384,6 +2761,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.SalesByCategory"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2408,14 +2791,39 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns sales report grouped by employee",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Sales by employee",
+                "summary": "Penjualan neto berdasarkan pengguna sales",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2424,6 +2832,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.SalesByEmployee"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2448,24 +2862,35 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Ringkasan Completed berdasarkan CompletedAt; nilai item setelah diskon, tanpa ongkir. Sales hanya miliknya; admin/pemilik semua. Parameter from/to RFC3339 memakai interval [from,to).",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Sales summary",
+                "summary": "Ringkasan Completed setelah diskon dengan ongkos kirim terpisah",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Waktu selesai mulai (RFC3339, inklusif)",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Waktu selesai akhir (RFC3339, eksklusif)",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
                         "name": "to",
                         "in": "query"
                     }
@@ -2505,14 +2930,39 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns customers with the highest total purchases",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Top customers by total purchases",
+                "summary": "Pelanggan teratas berdasarkan penjualan neto",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2521,6 +2971,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.TopCustomer"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2545,14 +3001,39 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns products with the highest sales",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Top selling products",
+                "summary": "Produk terlaris berdasarkan jumlah terjual",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2561,6 +3042,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.TopProduct"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2585,14 +3072,39 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns suppliers ranked by performance or volume",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Reports"
                 ],
-                "summary": "Top suppliers",
+                "summary": "Penjualan neto berdasarkan supplier produk saat ini",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu mulai inklusif (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternatif waktu akhir eksklusif (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2601,6 +3113,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/models.TopSupplier"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
                     "401": {
@@ -2619,6 +3137,108 @@ const docTemplate = `{
             }
         },
         "/api/v1/sales-orders": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SalesOrders"
+                ],
+                "summary": "Daftar pesanan MVP sesuai cakupan akun",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Cari nomor pesanan, referensi kirim, atau nama pelanggan",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "Draft",
+                            "Confirmed",
+                            "Shipped",
+                            "Completed",
+                            "Cancelled"
+                        ],
+                        "type": "string",
+                        "description": "Status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Filter ID penanggung jawab",
+                        "name": "sales_user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal pesanan awal, inklusif",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal pesanan akhir, inklusif",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Ukuran halaman 1–100",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.SalesOrderListItem"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -4731,11 +5351,60 @@ const docTemplate = `{
                 }
             }
         },
+        "models.AuditEntry": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "actor_user_id": {
+                    "type": "integer"
+                },
+                "audit_log_id": {
+                    "type": "integer"
+                },
+                "correlation_id": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "metadata": {
+                    "type": "object"
+                },
+                "object_id": {
+                    "type": "string"
+                },
+                "object_type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.AverageOrderValue": {
             "type": "object",
             "properties": {
-                "average": {
-                    "type": "number"
+                "average_rp": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.BusinessDashboard": {
+            "type": "object",
+            "properties": {
+                "active_orders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.OrderStatusSummary"
+                    }
+                },
+                "completed_sales": {
+                    "$ref": "#/definitions/models.CompletedSalesSummary"
+                },
+                "low_stock": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.InventoryItem"
+                    }
                 }
             }
         },
@@ -4778,10 +5447,16 @@ const docTemplate = `{
                 "total_customers": {
                     "type": "integer"
                 },
+                "total_order_value_rp": {
+                    "type": "integer"
+                },
                 "total_orders": {
                     "type": "integer"
                 },
                 "total_revenue_rp": {
+                    "type": "integer"
+                },
+                "total_shipping_rp": {
                     "type": "integer"
                 }
             }
@@ -4838,7 +5513,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "new_customers": {
-                    "description": "first time placing an order that month",
+                    "description": "first completion in that month",
                     "type": "integer"
                 },
                 "year_month": {
@@ -5163,30 +5838,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.InventoryStatus": {
-            "type": "object",
-            "properties": {
-                "product_id": {
-                    "type": "integer"
-                },
-                "product_name": {
-                    "type": "string"
-                },
-                "reorder_level": {
-                    "type": "integer"
-                },
-                "status": {
-                    "description": "\"OK\", \"LOW\", \"OUT\"",
-                    "type": "string"
-                },
-                "units_in_stock": {
-                    "type": "integer"
-                },
-                "units_on_order": {
-                    "type": "integer"
-                }
-            }
-        },
         "models.MonthlySales": {
             "type": "object",
             "properties": {
@@ -5194,7 +5845,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "total_sales": {
-                    "type": "number"
+                    "type": "integer"
                 },
                 "year_month": {
                     "description": "e.g. 1997-01",
@@ -5298,7 +5949,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "status": {
-                    "description": "\"Pending\", \"Shipped\", \"Late\"",
+                    "description": "Status pesanan MVP",
                     "type": "string"
                 }
             }
@@ -5515,7 +6166,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "total_sales": {
-                    "type": "number"
+                    "type": "integer"
                 }
             }
         },
@@ -5529,7 +6180,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "total_sales": {
-                    "type": "number"
+                    "type": "integer"
                 }
             }
         },
@@ -5623,6 +6274,41 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.SalesOrderStatusEvent"
                     }
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.SalesOrderListItem": {
+            "type": "object",
+            "properties": {
+                "customer_id": {
+                    "type": "string"
+                },
+                "customer_name_snapshot": {
+                    "type": "string"
+                },
+                "grand_total_rp": {
+                    "type": "integer"
+                },
+                "order_date": {
+                    "type": "string"
+                },
+                "order_number": {
+                    "type": "string"
+                },
+                "required_date": {
+                    "type": "string"
+                },
+                "sales_order_id": {
+                    "type": "integer"
+                },
+                "sales_user_id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
                 },
                 "version": {
                     "type": "integer"
@@ -5803,13 +6489,16 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "total_purchase": {
-                    "type": "number"
+                    "type": "integer"
                 }
             }
         },
         "models.TopProduct": {
             "type": "object",
             "properties": {
+                "net_sales_rp": {
+                    "type": "integer"
+                },
                 "product_id": {
                     "type": "integer"
                 },
@@ -5834,7 +6523,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "total_sales": {
-                    "type": "number"
+                    "type": "integer"
                 }
             }
         },

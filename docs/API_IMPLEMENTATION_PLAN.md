@@ -54,7 +54,7 @@ GET mengembalikan header penyesuaian dengan `limit` 1–100 (default 20) dan `of
 
 `GET /api/v1/stock-movements` menerima `product_id`, `mutation_type`, `date_from`, `date_to`, `limit` (1–100, default 20), dan `offset` (default 0). Periode memakai `YYYY-MM-DD` inklusif dalam waktu bisnis Jakarta (UTC+7). Respons berupa array dari waktu terbaru, lalu ID terbesar. Contoh `GET /api/v1/stock-movements?product_id=1&mutation_type=RECEIPT&limit=20`.
 
-Untuk transisi, arahkan klien yang membutuhkan saldo operasional ke `GET /inventory`. Laporan legacy `/reports/inventory-status` membaca `UnitsInStock` dan `UnitsOnOrder` dari katalog lama, sedangkan `/inventory` membaca saldo fisik dan reservasi MVP, menghitung stok tersedia, dan memakai pagination. Klien perlu menyesuaikan field dan cara membaca halaman sebelum route legacy dapat dipensiunkan.
+Laporan lama `GET /reports/inventory-status` kini memakai kontrak dan saldo MVP yang sama dengan `GET /inventory`. Klien perlu beralih dari field stok Northwind ke fisik, reservasi, dan stok tersedia serta membaca semua halaman jika diperlukan.
 
 - [x] Buat `GET /stock-movements` untuk admin/pemilik. Tampilkan produk, jenis mutasi, delta fisik/reservasi, saldo sesudah, referensi, waktu, dan pelaku. Izinkan pelaku kosong pada mutasi pembukaan hasil migrasi. Siapkan filter produk, jenis, periode, dan pagination stabil.
 - [x] Uji urutan dan filter riwayat, penolakan akses, serta kecocokan saldo dan jejak mutasi setelah penerimaan dan koreksi. Periksa Swagger untuk setiap endpoint tahap 2 serta jalankan regresi Go dan vet.
@@ -130,9 +130,24 @@ Backend menyimpan timestamp dalam UTC. Waktu kirim tidak boleh mendahului konfir
 
 ## 5. Audit, laporan, dan penerimaan MVP
 
-- [ ] `GET /audit-logs` menyediakan riwayat untuk admin dan pemilik sesuai FRD. Lengkapi daftar dan filter dashboard sesuai cakupan role.
-- [ ] Selaraskan laporan ke Completed berdasarkan waktu selesai dan nilai item bersih setelah diskon. Pisahkan ongkos kirim. Tunda laporan laba sampai sumber modal dan metode biaya disepakati.
-- [ ] Uji laporan lintas periode, pengecualian pesanan belum selesai/batal, scope sales, dan penolakan akun nonaktif (AC-11, AC-12, AC-15). Jalankan alur penerimaan → draft → konfirmasi → kirim → selesai serta cabang pembatalan.
+- [x] `GET /audit-logs` menyediakan riwayat untuk admin dan pemilik sesuai FRD. Lengkapi daftar dan filter dashboard sesuai cakupan role.
+- [x] Selaraskan laporan ke Completed berdasarkan waktu selesai dan nilai item bersih setelah diskon. Pisahkan ongkos kirim. Tunda laporan laba sampai sumber modal dan metode biaya disepakati.
+- [x] Uji laporan lintas periode, pengecualian pesanan belum selesai/batal, scope sales, dan penolakan akun nonaktif (AC-11, AC-12, AC-15). Jalankan alur penerimaan → draft → konfirmasi → kirim → selesai serta cabang pembatalan.
+
+### Kontrak Tahap 5
+
+| Endpoint | Perilaku |
+| --- | --- |
+| `GET /sales-orders` | `q` untuk nomor pesanan, nama pelanggan, atau referensi pengiriman. Filter `status`, `sales_user_id`, `date_from`, `date_to`. Sales hanya membaca pesanan sendiri. |
+| `GET /products`, `GET /customers` | `q` dan `is_active`. Produk juga menerima `category_id` dan `low_stock`. Sales hanya membaca master aktif. |
+| `GET /audit-logs` | Admin/pemilik, filter `actor_user_id`, `object_type`, `object_id`, `action`, dan tanggal. |
+| `GET /reports/dashboard` | Admin/pemilik. Ringkasan Completed dalam periode, hitungan Draft/Confirmed/Shipped, dan 20 produk aktif pertama dengan stok rendah. Gunakan `GET /inventory?is_active=true&low_stock=true` untuk menelusuri sisanya. |
+| `GET /reports/sales-summary` | Penjualan neto, total pesanan, dan ongkir dalam field rupiah terpisah. Sales hanya membaca ringkasan sendiri. |
+| `GET /reports/monthly-sales`, `/sales-by-category`, `/sales-by-employee`, `/top-products`, `/top-customers` | Admin/pemilik. Laporan Completed. Rute `sales-by-employee` memakai ID dan nama pengguna sales internal. Top produk diurutkan menurut kuantitas dan menampilkan nilai neto. Pengelompokan kategori menggunakan relasi katalog saat ini. |
+
+Daftar pesanan, produk, pelanggan, dan audit memakai `limit` 20 secara default, maksimal 100, serta `offset` mulai dari 0. Tanggal kalender `date_from` dan `date_to` inklusif waktu Jakarta. Laporan berperiode juga menerima pasangan `from`/ `to` RFC3339 dengan batas akhir eksklusif. Kedua format periode dipakai secara terpisah.
+
+Kunci lama `total_sales` dan `total_purchase` kini memuat nilai neto integer rupiah. `/reports/average-order-value` mengembalikan `average_rp` berupa rata-rata neto yang dipotong ke rupiah bulat. `/reports/top-suppliers` menggunakan supplier produk saat ini, `/reports/customer-growth` menggunakan penyelesaian pertama per pelanggan, dan `/reports/order-status-summary` memakai status pesanan MVP. Histori Northwind tetap tersedia melalui `/orders`.
 
 ## Pemeriksaan tiap tahap
 

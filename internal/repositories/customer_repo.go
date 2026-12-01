@@ -19,8 +19,8 @@ func scanCustomer(row customerScanner) (models.Customer, error) {
 	err := row.Scan(&c.CustomerID, &c.CompanyName, &c.ContactName, &c.ContactTitle, &c.Address, &c.City, &c.Region, &c.PostalCode, &c.Country, &c.Phone, &c.Fax, &c.SalesUserID, &c.IsActive)
 	return c, err
 }
-func (r *CustomerRepository) GetAllCustomers(ctx context.Context) ([]models.Customer, error) {
-	rows, err := r.DB.QueryContext(ctx, `SELECT `+customerColumns+` FROM Customers WHERE (?=0 OR IsActive=1) ORDER BY CustomerID`, access.SalesScope(ctx))
+func (r *CustomerRepository) GetAllCustomers(ctx context.Context, f CatalogFilter) ([]models.Customer, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT `+customerColumns+` FROM Customers WHERE (?1=0 OR IsActive=1) AND (?2 IS NULL OR IsActive=?2) AND (?3='' OR instr(lower(CustomerID),lower(?3))>0 OR instr(lower(CompanyName),lower(?3))>0 OR instr(lower(ContactName),lower(?3))>0) ORDER BY CustomerID LIMIT ?4 OFFSET ?5`, access.SalesScope(ctx), f.Active, f.Search, f.Limit, f.Offset)
 	if err != nil {
 		return nil, err
 	}

@@ -20,17 +20,21 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 - Master produk mendukung satuan, harga jual integer rupiah, batas stok minimum, validasi kategori/supplier aktif, dan aktivasi/nonaktivasi. Saldo MVP hanya baca dari API produk. Perubahan produk dan audit atomik. Admin mengisi harga rupiah produk legacy secara manual.
 - Tahap 1 selesai. Admin dapat mengubah status pelanggan, kategori, supplier, dan kurir lewat `PATCH /:id/active` pada masing-masing resource. Create/update memvalidasi nama dan menyimpan audit secara atomik. Pengulangan status tidak menambah audit.
 - Tahap 3 selesai. Draft MVP dibuat, dibaca, dan diubah lewat `/sales-orders` dengan item, snapshot, total rupiah, audit, dan kontrol versi. Draft memberi peringatan stok tanpa reservasi. `/orders` tetap melayani histori Northwind dengan penulisan legacy khusus admin.
-- Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API saldo, penerimaan, penyesuaian, dan riwayat mutasi tersedia. API pembacaan audit belum tersedia. `/reports/sales-summary` memakai `SalesOrders` Completed, waktu `CompletedAt`, dan nilai item neto tanpa ongkir. Laporan lain yang masih tersedia memakai data legacy. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
+- Tabel saldo, mutasi, penerimaan, penyesuaian, dan audit sudah tersedia. API saldo, penerimaan, penyesuaian, dan riwayat mutasi tersedia. API wilayah, teritori, penjualan per wilayah, kinerja karyawan, dan estimasi laba produk sudah dipensiunkan.
 
 - Tahap 4 selesai. Admin dapat konfirmasi, batal, kirim, dan selesaikan pesanan MVP. Status, riwayat, stok, audit, dan hasil retry tersimpan atomik. Detail pesanan menampilkan riwayat transisi.
 
+- Tahap 5 menyediakan daftar pesanan MVP, filter produk dan pelanggan, pembacaan audit bagi admin/pemilik, serta dashboard dan laporan operasional. Laporan penjualan memakai Completed berdasarkan waktu selesai, dengan nilai item neto dan ongkir terpisah. Detail kontrak dan kompatibilitas ada di [rencana API](API_IMPLEMENTATION_PLAN.md#5-audit-laporan-dan-penerimaan-mvp).
+
 ## Development dan verifikasi
+
+- Tes penerimaan Tahap 5 lulus pada SQLite sementara. Alur mencakup penerimaan stok, konfirmasi, pengiriman, penyelesaian, pembatalan, angka laporan setelah diskon, pembatasan data per sales, audit, dan penolakan akun nonaktif. Regresi `go test ./...` dan `go vet ./...` lulus. Swagger diregenerasi dan kontrak route baru diperiksa.
 
 - Tes Tahap 4 lulus untuk perebutan stok, rollback audit, relasi nonaktif, validasi waktu, dan retry. Regresi `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
 - Tes 3B–3D lulus (retry, rollback, kepemilikan, snapshot, uang, dan konflik versi bersamaan). `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
-- Tahap 2D menyediakan GET `/api/v1/stock-movements` untuk admin/pemilik. Tes filter tanggal Jakarta, pagination, akses, dan rekonsiliasi saldo lulus. `go test ./...`, `go vet ./...`, dan Swagger tahap 2 lulus. Klien laporan stok legacy perlu beralih ke `/inventory` sebelum route lama dipensiunkan.
+- Tahap 2D menyediakan GET `/api/v1/stock-movements` untuk admin/pemilik. Tes filter tanggal Jakarta, pagination, akses, dan rekonsiliasi saldo lulus. `go test ./...`, `go vet ./...`, dan Swagger tahap 2 lulus.
 
 - Tahap 2C tersedia melalui GET/POST `/api/v1/stock-adjustments`. Tes mencakup batas reservasi, konkurensi, audit rollback, replay, dan koreksi penerimaan. Tes integrasi, `go test ./...`, `go vet ./...`, dan Swagger lulus.
 
@@ -48,4 +52,4 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 ## Pekerjaan berikutnya
 
-1. Lanjutkan Tahap 5 dengan pembacaan audit, penyelarasan laporan, dan pengujian alur penerimaan MVP sesuai [checklist penerimaan](API_IMPLEMENTATION_PLAN.md).
+Implementasi backend sampai Tahap 5. Laporan laba menunggu sumber harga modal dan metode biaya. Frontend dan deployment berada di luar checklist implementasi API ini.
