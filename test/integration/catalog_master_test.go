@@ -67,3 +67,31 @@ func TestCatalogMasterWrites(t *testing.T) {
 		})
 	}
 }
+
+func TestCategoryUpdatePreservesOmittedPicture(t *testing.T) {
+	r := setupBusiness(t)
+	update := func(payload string, want int) {
+		t.Helper()
+		result := accountRequest(t, r.authTestRuntime, "PUT", "/api/v1/categories/1", r.tokens["admin"], payload)
+		expectStatus(t, result, want)
+	}
+	picture := func() string {
+		t.Helper()
+		var data []byte
+		if err := r.db.QueryRow("SELECT Picture FROM Categories WHERE CategoryID=1").Scan(&data); err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+
+	update(`{"category_name":"Dengan gambar","picture":"AQI="}`, 200)
+	update(`{"category_name":"Nama baru"}`, 200)
+	if got := picture(); got != "\x01\x02" {
+		t.Fatalf("picture after omitted update = %q", got)
+	}
+
+	update(`{"category_name":"Nama baru","picture":null}`, 200)
+	if got := picture(); got != "" {
+		t.Fatalf("picture after explicit removal = %q", got)
+	}
+}

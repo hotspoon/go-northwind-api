@@ -138,7 +138,7 @@ Backend menyimpan timestamp dalam UTC. Waktu kirim tidak boleh mendahului konfir
 
 | Endpoint | Perilaku |
 | --- | --- |
-| `GET /sales-orders` | `q` untuk nomor pesanan, nama pelanggan, atau referensi pengiriman. Filter `status`, `sales_user_id`, `date_from`, `date_to`. Sales hanya membaca pesanan sendiri. |
+| `GET /sales-orders` | `q` untuk nomor pesanan, nama pelanggan, atau referensi pengiriman. Filter `status`, `sales_user_id`, `customer_id`, `date_from`, `date_to`. Filter pelanggan mencocokkan ID persis. Sales hanya membaca pesanan sendiri. |
 | `GET /products`, `GET /customers` | `q` dan `is_active`. Produk juga menerima `category_id` dan `low_stock`. Sales hanya membaca master aktif. |
 | `GET /audit-logs` | Admin/pemilik, filter `actor_user_id`, `object_type`, `object_id`, `action`, dan tanggal. |
 | `GET /reports/dashboard` | Admin/pemilik. Ringkasan Completed dalam periode, hitungan Draft/Confirmed/Shipped, dan 20 produk aktif pertama dengan stok rendah. Gunakan `GET /inventory?is_active=true&low_stock=true` untuk menelusuri sisanya. |

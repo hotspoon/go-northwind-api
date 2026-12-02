@@ -81,6 +81,18 @@ func TestDistributorMVPAcceptance(t *testing.T) {
 	if len(orders) != 1 || orders[0].Status != "Completed" {
 		t.Fatalf("orders: %+v", orders)
 	}
+	decodeJSON(t, get("sales1", draftPath+"?customer_id="+orders[0].CustomerID, 200), &orders)
+	if len(orders) != 2 {
+		t.Fatalf("exact customer scope: %+v", orders)
+	}
+	for _, query := range []string{"customer_id=" + orders[0].CustomerID + "-other", "customer_id=" + orders[0].CustomerID + "&sales_user_id=999"} {
+		if got := string(get("sales1", draftPath+"?"+query, 200)); got != "[]" {
+			t.Fatalf("unexpected orders for %s: %s", query, got)
+		}
+	}
+	if got := string(get("sales2", draftPath+"?customer_id="+orders[0].CustomerID, 200)); got != "[]" {
+		t.Fatalf("customer filter leaked orders: %s", got)
+	}
 	if got := string(get("sales2", draftPath+"?sales_user_id=2", 200)); got != "[]" {
 		t.Fatalf("other sales orders: %s", got)
 	}

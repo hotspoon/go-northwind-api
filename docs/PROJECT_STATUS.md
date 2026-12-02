@@ -8,6 +8,8 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 
 | Kebutuhan | Rujukan |
 | --- | --- |
+| Gambaran proyek, tujuan bisnis, dan alur dari stok masuk sampai penjualan | [BRD](BRD-sistem-operasional-distributor.md) dan [diagram proses bisnis](DIAGRAM_PROSES_BISNIS.md) |
+| Demo lokal dan pengujian penerimaan manual | [Panduan demo dan UAT](PANDUAN_DEMO_UAT.md) |
 | Aturan bisnis, izin, dan kriteria penerimaan | [FRD v1.0](FRD-sistem-operasional-distributor.md) |
 | Urutan kerja dan checklist tiap tahap | [Rencana implementasi API](API_IMPLEMENTATION_PLAN.md) |
 | Skema, constraint, dan strategi data Northwind | [Rancangan database MVP](DB_DESIGN_MVP.md) |
@@ -27,6 +29,10 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 - Tahap 5 menyediakan daftar pesanan MVP, filter produk dan pelanggan, pembacaan audit bagi admin/pemilik, serta dashboard dan laporan operasional. Laporan penjualan memakai Completed berdasarkan waktu selesai, dengan nilai item neto dan ongkir terpisah. Detail kontrak dan kompatibilitas ada di [rencana API](API_IMPLEMENTATION_PLAN.md#5-audit-laporan-dan-penerimaan-mvp).
 
 ## Development dan verifikasi
+
+- Daftar pesanan MVP menerima filter customer_id untuk riwayat pelanggan frontend. Filter cocok persis dan tetap dibatasi kepemilikan sales. Tes penerimaan, go test ./..., go vet ./..., dan Swagger lulus.
+
+- Integrasi frontend Tahap 1 memakai PUT kategori tanpa field picture. API mempertahankan gambar yang ada jika field dihilangkan dan menerima null untuk mengosongkannya. Tes regresi integrasi katalog lulus dan Swagger diregenerasi.
 
 - Tes penerimaan Tahap 5 lulus pada SQLite sementara. Alur mencakup penerimaan stok, konfirmasi, pengiriman, penyelesaian, pembatalan, angka laporan setelah diskon, pembatasan data per sales, audit, dan penolakan akun nonaktif. Regresi `go test ./...` dan `go vet ./...` lulus. Swagger diregenerasi dan kontrak route baru diperiksa.
 
