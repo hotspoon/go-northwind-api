@@ -1280,7 +1280,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Khusus admin: mengubah master data.'
+      description: |-
+        Khusus admin: mengubah master data.
+        Jika picture tidak dikirim, gambar kategori dipertahankan. Kirim null untuk mengosongkan gambar.
       parameters:
       - description: Category ID
         in: path
@@ -2998,6 +3000,10 @@ paths:
         in: query
         name: sales_user_id
         type: integer
+      - description: Filter ID pelanggan secara persis
+        in: query
+        name: customer_id
+        type: string
       - description: Tanggal pesanan awal, inklusif
         in: query
         name: date_from

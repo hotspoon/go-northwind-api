@@ -67,12 +67,12 @@ func (r *CategoryRepository) GetCategoryByID(ctx context.Context, id int) (model
 	return category, nil
 }
 
-func (r *CategoryRepository) UpdateCategory(ctx context.Context, c *models.Category) error {
+func (r *CategoryRepository) UpdateCategory(ctx context.Context, c *models.Category, replacePicture bool) error {
 	return updateMaster(ctx, r.DB, "Categories", "CategoryID", int64(c.CategoryID), `
 		UPDATE Categories
-		SET CategoryName = ?, Description = ?, Picture = ?
+		SET CategoryName = ?, Description = ?, Picture = CASE WHEN ? THEN ? ELSE Picture END
 		WHERE CategoryID = ?
-	`, c.CategoryName, c.Description, c.Picture, c.CategoryID)
+	`, c.CategoryName, c.Description, replacePicture, c.Picture, c.CategoryID)
 }
 
 func (r *CategoryRepository) DeleteCategory(ctx context.Context, id int) error {

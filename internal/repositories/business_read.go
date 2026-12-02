@@ -49,8 +49,8 @@ func (r *AuditRepository) List(ctx context.Context, f AuditFilter) ([]models.Aud
 
 type SalesOrderListFilter struct {
 	PageFilter
-	Search, Status string
-	SalesID        int64
+	Search, Status, CustomerID string
+	SalesID                    int64
 }
 
 func (r *DraftRepository) List(ctx context.Context, f SalesOrderListFilter) ([]models.SalesOrderListItem, error) {
@@ -61,7 +61,8 @@ func (r *DraftRepository) List(ctx context.Context, f SalesOrderListFilter) ([]m
  AND (?4='' OR instr(lower(OrderNumber),lower(?4))>0 OR instr(lower(CustomerNameSnapshot),lower(?4))>0
       OR instr(lower(COALESCE(ShippingRefNo,'')),lower(?4))>0)
  AND (?5='' OR OrderDate>=?5) AND (?6='' OR OrderDate<=?6)
- ORDER BY OrderDate DESC,SalesOrderID DESC LIMIT ?7 OFFSET ?8`, scope, f.SalesID, f.Status, f.Search, f.From, f.To, f.Limit, f.Offset)
+ AND (?7='' OR CustomerID=?7)
+ ORDER BY OrderDate DESC,SalesOrderID DESC LIMIT ?8 OFFSET ?9`, scope, f.SalesID, f.Status, f.Search, f.From, f.To, f.CustomerID, f.Limit, f.Offset)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"northwind-api/internal/models"
 	"northwind-api/internal/repositories"
@@ -99,13 +100,24 @@ func (h *CategoryHandler) Create(c *gin.Context) {
 // @Param category body models.Category true "Category to update"
 // @Success 200 {object} models.SuccessResponse
 // @Failure 500 {object} models.ErrorResponse
+// @Description Jika picture tidak dikirim, gambar kategori dipertahankan. Kirim null untuk mengosongkan gambar.
 // @Router /api/v1/categories/{id} [put]
 func (h *CategoryHandler) Update(c *gin.Context) {
 	id := c.Param("id")
-	var category models.Category
-	if err := c.ShouldBindJSON(&category); err != nil {
+	var input struct {
+		models.Category
+		Picture json.RawMessage `json:"picture"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
+	}
+	category := input.Category
+	if input.Picture != nil {
+		if err := json.Unmarshal(input.Picture, &category.Picture); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid picture"})
+			return
+		}
 	}
 	if category.CategoryName == nil || strings.TrimSpace(*category.CategoryName) == "" {
 		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "name is required"})
@@ -113,7 +125,7 @@ func (h *CategoryHandler) Update(c *gin.Context) {
 	}
 
 	category.CategoryID = int64(utils.ParseInt(id))
-	if err := h.Repo.UpdateCategory(c.Request.Context(), &category); err != nil {
+	if err := h.Repo.UpdateCategory(c.Request.Context(), &category, input.Picture != nil); err != nil {
 		userError(c, err)
 		return
 	}

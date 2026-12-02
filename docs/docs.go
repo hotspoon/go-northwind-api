@@ -469,7 +469,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Khusus admin: mengubah master data.",
+                "description": "Khusus admin: mengubah master data.\nJika picture tidak dikirim, gambar kategori dipertahankan. Kirim null untuk mengosongkan gambar.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3174,6 +3174,12 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Filter ID penanggung jawab",
                         "name": "sales_user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter ID pelanggan secara persis",
+                        "name": "customer_id",
                         "in": "query"
                     },
                     {

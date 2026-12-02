@@ -75,6 +75,7 @@ func (h *AuditHandler) List(c *gin.Context) {
 // @Param q query string false "Cari nomor pesanan, referensi kirim, atau nama pelanggan"
 // @Param status query string false "Status" Enums(Draft, Confirmed, Shipped, Completed, Cancelled)
 // @Param sales_user_id query int false "Filter ID penanggung jawab"
+// @Param customer_id query string false "Filter ID pelanggan secara persis"
 // @Param date_from query string false "Tanggal pesanan awal, inklusif"
 // @Param date_to query string false "Tanggal pesanan akhir, inklusif"
 // @Param limit query int false "Ukuran halaman 1–100" default(20)
@@ -98,7 +99,7 @@ func (h *DraftHandler) List(c *gin.Context) {
 		invalidBusinessFilter(c)
 		return
 	}
-	result, err := h.Repo.List(c.Request.Context(), repositories.SalesOrderListFilter{PageFilter: page, SalesID: sales, Status: status, Search: strings.TrimSpace(c.Query("q"))})
+	result, err := h.Repo.List(c.Request.Context(), repositories.SalesOrderListFilter{PageFilter: page, SalesID: sales, CustomerID: strings.TrimSpace(c.Query("customer_id")), Status: status, Search: strings.TrimSpace(c.Query("q"))})
 	if err != nil {
 		userError(c, err)
 		return
