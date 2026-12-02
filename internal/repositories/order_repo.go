@@ -3,37 +3,41 @@ package repositories
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"math"
+	"errors"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
-
-	"github.com/rs/zerolog/log"
+	"strconv"
 )
 
-type OrderRepository struct {
-	DB *sql.DB
-}
+type OrderRepository struct{ DB *sql.DB }
 
-func (r *OrderRepository) CreateOrder(ctx context.Context, o *models.Order) (int64, error) {
-	result, err := r.DB.ExecContext(ctx, `
-		INSERT INTO Orders (CustomerID, EmployeeID, OrderDate, RequiredDate, ShippedDate,
-			ShipVia, Freight, ShipName, ShipAddress, ShipCity, ShipRegion, ShipPostalCode, ShipCountry)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate,
-		o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity,
-		o.ShipRegion, o.ShipPostalCode, o.ShipCountry)
-	if err != nil {
-		log.Error().Err(err).Msg("error creating order")
-		return 0, fmt.Errorf("error creating order: %w", err)
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		log.Error().Err(err).Msg("error getting last insert id for order")
-		return 0, fmt.Errorf("error getting last insert id: %w", err)
-	}
-	return id, nil
-}
+const orderColumns = `OrderID,CustomerID,EmployeeID,OrderDate,RequiredDate,ShippedDate,ShipVia,Freight,ShipName,ShipAddress,ShipCity,ShipRegion,ShipPostalCode,ShipCountry,SalesUserID`
+const orderScope = `(?=0 OR SalesUserID=?)`
 
+type orderScanner interface{ Scan(...any) error }
+
+func scanOrder(row orderScanner) (models.Order, error) {
+	var o models.Order
+	err := row.Scan(&o.OrderID, &o.CustomerID, &o.EmployeeID, &o.OrderDate, &o.RequiredDate, &o.ShippedDate, &o.ShipVia, &o.Freight, &o.ShipName, &o.ShipAddress, &o.ShipCity, &o.ShipRegion, &o.ShipPostalCode, &o.ShipCountry, &o.SalesUserID)
+	return o, err
+}
+func (r *OrderRepository) GetAllOrders(ctx context.Context) ([]models.Order, error) {
+	scope := access.SalesScope(ctx)
+	rows, err := r.DB.QueryContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE `+orderScope+` ORDER BY OrderID`, scope, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]models.Order, 0)
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, o)
+	}
+	return items, rows.Err()
+}
 func (r *OrderRepository) GetOrdersPage(ctx context.Context, page, pageSize int) (*models.Paginated[models.Order], error) {
 	if page < 1 {
 		page = 1
@@ -41,172 +45,162 @@ func (r *OrderRepository) GetOrdersPage(ctx context.Context, page, pageSize int)
 	if pageSize < 1 {
 		pageSize = 10
 	}
-	offset := (page - 1) * pageSize
-
-	// 1) Ambil total rows
-	var total int
-	if err := r.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM Orders`).Scan(&total); err != nil {
-		log.Error().Err(err).Msg("error counting orders")
-		return nil, fmt.Errorf("error counting orders: %w", err)
+	if pageSize > 100 {
+		pageSize = 100
 	}
-
-	// 2) Ambil page data (urutkan agar deterministik)
-	rows, err := r.DB.QueryContext(ctx, `
-		SELECT OrderID, CustomerID, EmployeeID, OrderDate, RequiredDate, ShippedDate,
-		       ShipVia, Freight, ShipName, ShipAddress, ShipCity, ShipRegion, ShipPostalCode, ShipCountry
-		FROM Orders
-		ORDER BY OrderID ASC
-		LIMIT ? OFFSET ?`,
-		pageSize, offset,
-	)
+	scope := access.SalesScope(ctx)
+	// Satu read transaction mempertahankan snapshot total dan baris yang sama.
+	tx, err := r.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		log.Error().Err(err).Msg("error fetching paged orders")
-		return nil, fmt.Errorf("error fetching paged orders: %w", err)
+		return nil, err
 	}
-	defer rows.Close()
-
-	items := make([]models.Order, 0, pageSize)
+	defer tx.Rollback()
+	var total int
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM Orders WHERE `+orderScope, scope, scope).Scan(&total); err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE `+orderScope+` ORDER BY OrderID LIMIT ? OFFSET ?`, scope, scope, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]models.Order, 0)
 	for rows.Next() {
-		var o models.Order
-		if err := rows.Scan(
-			&o.OrderID, &o.CustomerID, &o.EmployeeID,
-			&o.OrderDate, &o.RequiredDate, &o.ShippedDate,
-			&o.ShipVia, &o.Freight, &o.ShipName, &o.ShipAddress,
-			&o.ShipCity, &o.ShipRegion, &o.ShipPostalCode, &o.ShipCountry,
-		); err != nil {
-			log.Error().Err(err).Msg("error scanning order row")
-			return nil, fmt.Errorf("error scanning order row: %w", err)
+		o, err := scanOrder(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
 		}
 		items = append(items, o)
 	}
-	if err := rows.Err(); err != nil {
-		log.Error().Err(err).Msg("error iterating order rows")
-		return nil, fmt.Errorf("error iterating order rows: %w", err)
-	}
-
-	totalPages := int(math.Ceil(float64(total) / float64(pageSize)))
-	res := &models.Paginated[models.Order]{
-		Items:      items,
-		Page:       page,
-		PageSize:   pageSize,
-		TotalItems: total,
-		TotalPages: totalPages,
-		HasNext:    page < totalPages,
-		HasPrev:    page > 1,
-	}
-	return res, nil
-}
-
-func (r *OrderRepository) GetAllOrders(ctx context.Context) ([]models.Order, error) {
-	rows, err := r.DB.QueryContext(ctx, `
-		SELECT OrderID, CustomerID, EmployeeID, OrderDate, RequiredDate, ShippedDate,
-			ShipVia, Freight, ShipName, ShipAddress, ShipCity, ShipRegion, ShipPostalCode, ShipCountry
-		FROM Orders
-	`)
+	err = rows.Err()
+	rows.Close()
 	if err != nil {
-		log.Error().Err(err).Msg("error fetching orders")
-		return nil, fmt.Errorf("error fetching orders: %w", err)
+		return nil, err
 	}
-	defer rows.Close()
-
-	var orders []models.Order
-	for rows.Next() {
-		var order models.Order
-		if err := rows.Scan(&order.OrderID, &order.CustomerID, &order.EmployeeID,
-			&order.OrderDate, &order.RequiredDate, &order.ShippedDate,
-			&order.ShipVia, &order.Freight, &order.ShipName,
-			&order.ShipAddress, &order.ShipCity, &order.ShipRegion,
-			&order.ShipPostalCode, &order.ShipCountry); err != nil {
-			log.Error().Err(err).Msg("error scanning order row")
-			return nil, fmt.Errorf("error scanning order row: %w", err)
-		}
-		orders = append(orders, order)
+	if err = tx.Commit(); err != nil {
+		return nil, err
 	}
-	if err := rows.Err(); err != nil {
-		log.Error().Err(err).Msg("error iterating over order rows")
-		return nil, fmt.Errorf("error iterating over order rows: %w", err)
-	}
-	return orders, nil
+	pages := (total + pageSize - 1) / pageSize
+	return &models.Paginated[models.Order]{Items: items, Page: page, PageSize: pageSize, TotalItems: total, TotalPages: pages, HasNext: page < pages, HasPrev: page > 1}, nil
 }
-
 func (r *OrderRepository) GetOrderByID(ctx context.Context, id int) (models.Order, error) {
-	var order models.Order
-	err := r.DB.QueryRowContext(ctx, `
-		SELECT OrderID, CustomerID, EmployeeID, OrderDate, RequiredDate, ShippedDate,
-			ShipVia, Freight, ShipName, ShipAddress, ShipCity, ShipRegion, ShipPostalCode, ShipCountry
-		FROM Orders
-		WHERE OrderID = ?
-	`, id).Scan(&order.OrderID, &order.CustomerID, &order.EmployeeID,
-		&order.OrderDate, &order.RequiredDate, &order.ShippedDate,
-		&order.ShipVia, &order.Freight, &order.ShipName,
-		&order.ShipAddress, &order.ShipCity, &order.ShipRegion,
-		&order.ShipPostalCode, &order.ShipCountry)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			log.Warn().Int("id", id).Msg("Order not found")
-			return order, fmt.Errorf("order not found")
-		}
-		log.Error().Err(err).Int("id", id).Msg("error fetching order by ID")
-		return order, fmt.Errorf("error fetching order by ID: %w", err)
-	}
-	return order, nil
+	scope := access.SalesScope(ctx)
+	return scanOrder(r.DB.QueryRowContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE OrderID=? AND `+orderScope, id, scope, scope))
 }
-
-func (r *OrderRepository) UpdateOrder(ctx context.Context, o *models.Order) error {
-	_, err := r.DB.ExecContext(ctx, `
-		UPDATE Orders
-		SET CustomerID = ?, EmployeeID = ?, OrderDate = ?, RequiredDate = ?, ShippedDate = ?,
-			ShipVia = ?, Freight = ?, ShipName = ?, ShipAddress = ?, ShipCity = ?,
-			ShipRegion = ?, ShipPostalCode = ?, ShipCountry = ?
-		WHERE OrderID = ?
-	`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate,
-		o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity,
-		o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.OrderID)
+func (r *OrderRepository) GetOrderDetailsByOrderID(ctx context.Context, id int) ([]models.OrderDetail, error) {
+	scope := access.SalesScope(ctx)
+	rows, err := r.DB.QueryContext(ctx, `SELECT d.OrderID,d.ProductID,d.UnitPrice,d.Quantity,d.Discount FROM OrderDetails d JOIN Orders o ON o.OrderID=d.OrderID WHERE o.OrderID=? AND (?=0 OR o.SalesUserID=?) ORDER BY d.ProductID`, id, scope, scope)
 	if err != nil {
-		log.Error().Err(err).Int64("id", o.OrderID).Msg("error updating order")
-		return fmt.Errorf("error updating order: %w", err)
+		return nil, err
 	}
-	return nil
-}
-
-func (r *OrderRepository) DeleteOrder(ctx context.Context, id int) error {
-	_, err := r.DB.ExecContext(ctx, `
-		DELETE FROM Orders
-		WHERE OrderID = ?
-	`, id)
-	if err != nil {
-		log.Error().Err(err).Int("id", id).Msg("error deleting order")
-		return fmt.Errorf("error deleting order: %w", err)
-	}
-	return nil
-}
-
-// GET /orders/{id}/details → detail item yang dipesan
-func (r *OrderRepository) GetOrderDetailsByOrderID(ctx context.Context, orderID int) ([]models.OrderDetail, error) {
-	rows, err := r.DB.QueryContext(ctx, `
-		SELECT OrderID, ProductID, UnitPrice, Quantity, Discount
-		FROM OrderDetails
-		WHERE OrderID = ?
-	`, orderID)
-	if err != nil {
-		log.Error().Err(err).Int("orderID", orderID).Msg("error fetching order details")
-		return nil, fmt.Errorf("error fetching order details: %w", err)
-	}
-	defer rows.Close()
-
-	var details []models.OrderDetail
+	items := make([]models.OrderDetail, 0)
 	for rows.Next() {
-		var detail models.OrderDetail
-		if err := rows.Scan(&detail.OrderID, &detail.ProductID,
-			&detail.UnitPrice, &detail.Quantity, &detail.Discount); err != nil {
-			log.Error().Err(err).Int("orderID", orderID).Msg("error scanning order detail row")
-			return nil, fmt.Errorf("error scanning order detail row: %w", err)
+		var d models.OrderDetail
+		if err = rows.Scan(&d.OrderID, &d.ProductID, &d.UnitPrice, &d.Quantity, &d.Discount); err != nil {
+			rows.Close()
+			return nil, err
 		}
-		details = append(details, detail)
+		items = append(items, d)
 	}
-	if err := rows.Err(); err != nil {
-		log.Error().Err(err).Int("orderID", orderID).Msg("error iterating over order detail rows")
-		return nil, fmt.Errorf("error iterating over order detail rows: %w", err)
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
 	}
-	return details, nil
+	if len(items) == 0 {
+		if _, err = r.GetOrderByID(ctx, id); err != nil {
+			return nil, err
+		}
+	}
+	return items, nil
+}
+func validateOrderRelations(ctx context.Context, conn *sql.Conn, o *models.Order) error {
+	if o.CustomerID != nil {
+		var found int
+		if err := conn.QueryRowContext(ctx, `SELECT 1 FROM Customers WHERE CustomerID=? AND IsActive=1`, *o.CustomerID).Scan(&found); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrInvalidRelation
+			}
+			return err
+		}
+	}
+	for _, rel := range []struct {
+		query string
+		id    *int64
+	}{{`SELECT 1 FROM Employees WHERE EmployeeID=?`, o.EmployeeID}, {`SELECT 1 FROM Shippers WHERE ShipperID=? AND IsActive=1`, o.ShipVia}} {
+		if rel.id != nil {
+			var found int
+			if err := conn.QueryRowContext(ctx, rel.query, *rel.id).Scan(&found); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return ErrInvalidRelation
+				}
+				return err
+			}
+		}
+	}
+	return nil
+}
+func (r *OrderRepository) CreateOrder(ctx context.Context, o *models.Order) (int64, error) {
+	err := writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+		actor := access.FromContext(ctx)
+		if actor.Role != "admin" {
+			return ErrForbidden
+		}
+		o.SalesUserID = &actor.ID
+		if err := validateOrderRelations(ctx, conn, o); err != nil {
+			return err
+		}
+		result, err := conn.ExecContext(ctx, `INSERT INTO Orders(CustomerID,EmployeeID,OrderDate,RequiredDate,ShippedDate,ShipVia,Freight,ShipName,ShipAddress,ShipCity,ShipRegion,ShipPostalCode,ShipCountry,SalesUserID)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate, o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.SalesUserID)
+		if err != nil {
+			return err
+		}
+		o.OrderID, err = result.LastInsertId()
+		if err != nil {
+			return err
+		}
+		return businessAudit(ctx, conn, "legacy_order.created", "legacy_order", strconv.FormatInt(o.OrderID, 10), nil, o)
+	})
+	return o.OrderID, err
+}
+func (r *OrderRepository) UpdateOrder(ctx context.Context, o *models.Order) error {
+	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+		if access.FromContext(ctx).Role != "admin" {
+			return ErrForbidden
+		}
+		before, err := scanOrder(conn.QueryRowContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE OrderID=?`, o.OrderID))
+		if err != nil {
+			return err
+		}
+		if o.SalesUserID != nil && (before.SalesUserID == nil || *before.SalesUserID != *o.SalesUserID) {
+			return ErrForbidden
+		}
+		o.SalesUserID = before.SalesUserID
+		if err = validateOrderRelations(ctx, conn, o); err != nil {
+			return err
+		}
+		_, err = conn.ExecContext(ctx, `UPDATE Orders SET CustomerID=?,EmployeeID=?,OrderDate=?,RequiredDate=?,ShippedDate=?,ShipVia=?,Freight=?,ShipName=?,ShipAddress=?,ShipCity=?,ShipRegion=?,ShipPostalCode=?,ShipCountry=? WHERE OrderID=?`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate, o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.OrderID)
+		if err != nil {
+			return err
+		}
+		return businessAudit(ctx, conn, "legacy_order.updated", "legacy_order", strconv.FormatInt(o.OrderID, 10), before, o)
+	})
+}
+func (r *OrderRepository) DeleteOrder(context.Context, int) error { return ErrForbidden }
+func (r *OrderRepository) AssignOwner(ctx context.Context, id, salesID int64) error {
+	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+		if access.FromContext(ctx).Role != "admin" {
+			return ErrForbidden
+		}
+		if err := validateSales(ctx, conn, &salesID); err != nil {
+			return err
+		}
+		var before *int64
+		if err := conn.QueryRowContext(ctx, `SELECT SalesUserID FROM Orders WHERE OrderID=?`, id).Scan(&before); err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, `UPDATE Orders SET SalesUserID=? WHERE OrderID=?`, salesID, id); err != nil {
+			return err
+		}
+		return businessAudit(ctx, conn, "legacy_order.owner_changed", "legacy_order", strconv.FormatInt(id, 10), before, salesID)
+	})
 }

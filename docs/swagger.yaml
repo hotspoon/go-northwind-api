@@ -1,8 +1,198 @@
 definitions:
+  handlers.CustomerActiveRequest:
+    properties:
+      is_active:
+        type: boolean
+    required:
+    - is_active
+    type: object
+  handlers.LoginRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  handlers.MeResponse:
+    properties:
+      role:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+  handlers.OrderOwnerRequest:
+    properties:
+      sales_user_id:
+        type: integer
+    required:
+    - sales_user_id
+    type: object
+  handlers.ProductActiveRequest:
+    properties:
+      is_active:
+        type: boolean
+    required:
+    - is_active
+    type: object
+  handlers.ProductWriteRequest:
+    properties:
+      category_id:
+        type: integer
+      is_active:
+        type: boolean
+      min_stock_qty:
+        type: integer
+      product_name:
+        type: string
+      supplier_id:
+        type: integer
+      unit_name:
+        type: string
+      unit_price_rp:
+        type: integer
+    required:
+    - category_id
+    - min_stock_qty
+    - product_name
+    - supplier_id
+    - unit_name
+    - unit_price_rp
+    type: object
+  handlers.RefreshRequest:
+    properties:
+      refresh_token:
+        type: string
+    type: object
+  handlers.TokenResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        type: integer
+      refresh_token:
+        type: string
+      token_type:
+        type: string
+    type: object
+  handlers.UserRequest:
+    properties:
+      is_active:
+        type: boolean
+      password:
+        type: string
+      role:
+        type: string
+      username:
+        type: string
+    type: object
+  models.AdjustmentItem:
+    properties:
+      delta_qty:
+        type: integer
+      product_id:
+        type: integer
+    required:
+    - delta_qty
+    - product_id
+    type: object
+  models.AdjustmentRequest:
+    properties:
+      adjustment_date:
+        type: string
+      adjustment_ref_no:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/models.AdjustmentItem'
+        maxItems: 100
+        minItems: 1
+        type: array
+      reason:
+        type: string
+      source_receipt_id:
+        type: integer
+    required:
+    - adjustment_date
+    - adjustment_ref_no
+    - items
+    - reason
+    type: object
+  models.AdjustmentResult:
+    properties:
+      adjustment_date:
+        type: string
+      adjustment_ref_no:
+        type: string
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.AdjustmentItem'
+        type: array
+      reason:
+        type: string
+      source_receipt_id:
+        type: integer
+      stock_adjustment_id:
+        type: integer
+    type: object
+  models.AdjustmentSummary:
+    properties:
+      adjustment_date:
+        type: string
+      adjustment_ref_no:
+        type: string
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      reason:
+        type: string
+      source_receipt_id:
+        type: integer
+      stock_adjustment_id:
+        type: integer
+    type: object
+  models.AuditEntry:
+    properties:
+      action:
+        type: string
+      actor_user_id:
+        type: integer
+      audit_log_id:
+        type: integer
+      correlation_id:
+        type: string
+      created_at:
+        type: string
+      metadata:
+        type: object
+      object_id:
+        type: string
+      object_type:
+        type: string
+    type: object
   models.AverageOrderValue:
     properties:
-      average:
-        type: number
+      average_rp:
+        type: integer
+    type: object
+  models.BusinessDashboard:
+    properties:
+      active_orders:
+        items:
+          $ref: '#/definitions/models.OrderStatusSummary'
+        type: array
+      completed_sales:
+        $ref: '#/definitions/models.CompletedSalesSummary'
+      low_stock:
+        items:
+          $ref: '#/definitions/models.InventoryItem'
+        type: array
     type: object
   models.Category:
     properties:
@@ -15,11 +205,30 @@ definitions:
       description:
         description: TEXT, nullable
         type: string
+      is_active:
+        type: boolean
       picture:
         description: BLOB, nullable
         items:
           type: integer
         type: array
+    type: object
+  models.CompletedSalesSummary:
+    properties:
+      first_completed_at:
+        type: string
+      last_completed_at:
+        type: string
+      total_customers:
+        type: integer
+      total_order_value_rp:
+        type: integer
+      total_orders:
+        type: integer
+      total_revenue_rp:
+        type: integer
+      total_shipping_rp:
+        type: integer
     type: object
   models.Customer:
     properties:
@@ -39,12 +248,16 @@ definitions:
         type: string
       fax:
         type: string
+      is_active:
+        type: boolean
       phone:
         type: string
       postal_code:
         type: string
       region:
         type: string
+      sales_user_id:
+        type: integer
     type: object
   models.CustomerGrowth:
     properties:
@@ -52,10 +265,151 @@ definitions:
         description: running total
         type: integer
       new_customers:
-        description: first time placing an order that month
+        description: first completion in that month
         type: integer
       year_month:
         type: string
+    type: object
+  models.DraftAddress:
+    properties:
+      address:
+        type: string
+      city:
+        type: string
+      country:
+        type: string
+      name:
+        type: string
+      postal_code:
+        type: string
+      region:
+        type: string
+    type: object
+  models.DraftInput:
+    properties:
+      customer_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItemInput'
+        type: array
+      required_date:
+        type: string
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+    type: object
+  models.DraftItem:
+    properties:
+      discount_amount_rp:
+        type: integer
+      discount_bps:
+        type: integer
+      line_net_rp:
+        type: integer
+      product_id:
+        type: integer
+      product_name_snapshot:
+        type: string
+      quantity:
+        type: integer
+      unit_name_snapshot:
+        type: string
+      unit_price_rp:
+        type: integer
+    type: object
+  models.DraftItemInput:
+    properties:
+      discount_bps:
+        type: integer
+      product_id:
+        type: integer
+      quantity:
+        type: integer
+    type: object
+  models.DraftResult:
+    properties:
+      cancel_reason:
+        type: string
+      cancelled_at:
+        type: string
+      completed_at:
+        type: string
+      confirmed_at:
+        type: string
+      customer_id:
+        type: string
+      customer_name_snapshot:
+        type: string
+      grand_total_rp:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItem'
+        type: array
+      items_discount_rp:
+        type: integer
+      items_subtotal_rp:
+        type: integer
+      order_date:
+        type: string
+      order_number:
+        type: string
+      required_date:
+        type: string
+      sales_order_id:
+        type: integer
+      sales_user_id:
+        type: integer
+      shipped_at:
+        type: string
+      shipper_id:
+        type: integer
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+      shipping_ref_no:
+        type: string
+      status:
+        type: string
+      status_history:
+        items:
+          $ref: '#/definitions/models.SalesOrderStatusEvent'
+        type: array
+      version:
+        type: integer
+      warnings:
+        items:
+          $ref: '#/definitions/models.DraftWarning'
+        type: array
+    type: object
+  models.DraftUpdate:
+    properties:
+      customer_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItemInput'
+        type: array
+      required_date:
+        type: string
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+      version:
+        type: integer
+    type: object
+  models.DraftWarning:
+    properties:
+      available_qty:
+        type: integer
+      code:
+        type: string
+      product_id:
+        type: integer
     type: object
   models.Employee:
     properties:
@@ -98,40 +452,30 @@ definitions:
       title_of_courtesy:
         type: string
     type: object
-  models.EmployeePerformance:
-    properties:
-      avg_order_value:
-        type: number
-      employee_id:
-        type: integer
-      employee_name:
-        type: string
-      orders_handled:
-        type: integer
-      total_sales:
-        type: number
-      unique_customers:
-        type: integer
-    type: object
   models.ErrorResponse:
     properties:
       error:
         type: string
     type: object
-  models.InventoryStatus:
+  models.InventoryItem:
     properties:
+      available_qty:
+        type: integer
+      inventory_ready:
+        type: boolean
+      is_active:
+        type: boolean
+      is_low_stock:
+        type: boolean
+      min_stock_qty:
+        type: integer
+      physical_qty:
+        type: integer
       product_id:
         type: integer
       product_name:
         type: string
-      reorder_level:
-        type: integer
-      status:
-        description: '"OK", "LOW", "OUT"'
-        type: string
-      units_in_stock:
-        type: integer
-      units_on_order:
+      reserved_qty:
         type: integer
     type: object
   models.MonthlySales:
@@ -139,7 +483,7 @@ definitions:
       orders:
         type: integer
       total_sales:
-        type: number
+        type: integer
       year_month:
         description: e.g. 1997-01
         type: string
@@ -164,6 +508,8 @@ definitions:
       required_date:
         description: DATETIME, nullable
         type: string
+      sales_user_id:
+        type: integer
       ship_address:
         description: TEXT, nullable
         type: string
@@ -212,7 +558,7 @@ definitions:
       count:
         type: integer
       status:
-        description: '"Pending", "Shipped", "Late"'
+        description: Status pesanan MVP
         type: string
     type: object
   models.Paginated-models_Order:
@@ -236,25 +582,33 @@ definitions:
     type: object
   models.Product:
     properties:
+      available_qty:
+        type: integer
+      catalog_ready:
+        type: boolean
       category_id:
         type: integer
-      discontinued:
-        type: string
+      inventory_ready:
+        type: boolean
+      is_active:
+        type: boolean
+      is_low_stock:
+        type: boolean
+      min_stock_qty:
+        type: integer
+      physical_qty:
+        type: integer
       product_id:
         type: integer
       product_name:
         type: string
-      quantity_per_unit:
-        type: string
-      reorder_level:
+      reserved_qty:
         type: integer
       supplier_id:
         type: integer
-      unit_price:
-        type: number
-      units_in_stock:
-        type: integer
-      units_on_order:
+      unit_name:
+        type: string
+      unit_price_rp:
         type: integer
     type: object
   models.ProductCategory:
@@ -264,22 +618,6 @@ definitions:
       category_name:
         type: string
     type: object
-  models.ProductProfitability:
-    properties:
-      cogs:
-        description: approximated using Products.UnitPrice as cost (see note)
-        type: number
-      gross_margin_pct:
-        type: number
-      gross_profit:
-        type: number
-      product_id:
-        type: integer
-      product_name:
-        type: string
-      revenue:
-        type: number
-    type: object
   models.ProductSupplier:
     properties:
       company_name:
@@ -287,22 +625,75 @@ definitions:
       supplier_id:
         type: integer
     type: object
-  models.Region:
+  models.ReceiptItem:
     properties:
-      region_description:
+      product_id:
+        type: integer
+      quantity:
+        type: integer
+    required:
+    - product_id
+    - quantity
+    type: object
+  models.ReceiptRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.ReceiptItem'
+        maxItems: 100
+        minItems: 1
+        type: array
+      note:
         type: string
-      region_id:
+      receipt_date:
+        type: string
+      receipt_ref_no:
+        type: string
+      supplier_id:
+        type: integer
+    required:
+    - items
+    - receipt_date
+    - receipt_ref_no
+    - supplier_id
+    type: object
+  models.ReceiptResult:
+    properties:
+      created_at:
+        type: string
+      created_by_user_id:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/models.ReceiptItem'
+        type: array
+      note:
+        type: string
+      receipt_date:
+        type: string
+      receipt_ref_no:
+        type: string
+      stock_receipt_id:
+        type: integer
+      supplier_id:
         type: integer
     type: object
-  models.RegionSales:
+  models.ReceiptSummary:
     properties:
-      orders:
-        type: integer
-      region:
-        description: using ShipRegion; fallback to ShipCountry if NULL
+      created_at:
         type: string
-      total_sales:
-        type: number
+      created_by_user_id:
+        type: integer
+      note:
+        type: string
+      receipt_date:
+        type: string
+      receipt_ref_no:
+        type: string
+      stock_receipt_id:
+        type: integer
+      supplier_id:
+        type: integer
     type: object
   models.SalesByCategory:
     properties:
@@ -311,7 +702,7 @@ definitions:
       category_name:
         type: string
       total_sales:
-        type: number
+        type: integer
     type: object
   models.SalesByEmployee:
     properties:
@@ -320,30 +711,165 @@ definitions:
       employee_name:
         type: string
       total_sales:
-        type: number
+        type: integer
     type: object
-  models.SalesSummary:
+  models.SalesOrderCancel:
     properties:
-      average_order_value:
-        type: number
-      first_order_date:
+      reason:
         type: string
-      last_order_date:
+    type: object
+  models.SalesOrderComplete:
+    properties:
+      completed_at:
         type: string
-      total_customers:
+    type: object
+  models.SalesOrderDetail:
+    properties:
+      cancel_reason:
+        type: string
+      cancelled_at:
+        type: string
+      completed_at:
+        type: string
+      confirmed_at:
+        type: string
+      customer_id:
+        type: string
+      customer_name_snapshot:
+        type: string
+      grand_total_rp:
         type: integer
-      total_orders:
+      items:
+        items:
+          $ref: '#/definitions/models.DraftItem'
+        type: array
+      items_discount_rp:
         type: integer
-      total_revenue:
-        type: number
+      items_subtotal_rp:
+        type: integer
+      order_date:
+        type: string
+      order_number:
+        type: string
+      required_date:
+        type: string
+      sales_order_id:
+        type: integer
+      sales_user_id:
+        type: integer
+      shipped_at:
+        type: string
+      shipper_id:
+        type: integer
+      shipping_address:
+        $ref: '#/definitions/models.DraftAddress'
+      shipping_cost_rp:
+        type: integer
+      shipping_ref_no:
+        type: string
+      status:
+        type: string
+      status_history:
+        items:
+          $ref: '#/definitions/models.SalesOrderStatusEvent'
+        type: array
+      version:
+        type: integer
+    type: object
+  models.SalesOrderListItem:
+    properties:
+      customer_id:
+        type: string
+      customer_name_snapshot:
+        type: string
+      grand_total_rp:
+        type: integer
+      order_date:
+        type: string
+      order_number:
+        type: string
+      required_date:
+        type: string
+      sales_order_id:
+        type: integer
+      sales_user_id:
+        type: integer
+      status:
+        type: string
+      version:
+        type: integer
+    type: object
+  models.SalesOrderShip:
+    properties:
+      shipped_at:
+        type: string
+      shipper_id:
+        type: integer
+      shipping_ref_no:
+        type: string
+    type: object
+  models.SalesOrderStatusEvent:
+    properties:
+      action:
+        type: string
+      actor_user_id:
+        type: integer
+      created_at:
+        type: string
+      from_status:
+        type: string
+      reason:
+        type: string
+      to_status:
+        type: string
+    type: object
+  models.SalesOrderTransitionResult:
+    properties:
+      sales_order_id:
+        type: integer
+      status:
+        type: string
+      version:
+        type: integer
     type: object
   models.Shipper:
     properties:
       company_name:
         type: string
+      is_active:
+        type: boolean
       phone:
         type: string
       shipper_id:
+        type: integer
+    type: object
+  models.StockMovement:
+    properties:
+      actor_user_id:
+        type: integer
+      created_at:
+        type: string
+      delta_physical_qty:
+        type: integer
+      delta_reserved_qty:
+        type: integer
+      mutation_id:
+        type: integer
+      mutation_type:
+        type: string
+      note:
+        type: string
+      physical_after:
+        type: integer
+      product_id:
+        type: integer
+      product_name:
+        type: string
+      reference_id:
+        type: string
+      reference_type:
+        type: string
+      reserved_after:
         type: integer
     type: object
   models.SuccessResponse:
@@ -369,6 +895,8 @@ definitions:
         type: string
       homepage:
         type: string
+      is_active:
+        type: boolean
       phone:
         type: string
       postal_code:
@@ -385,10 +913,12 @@ definitions:
       customer_id:
         type: string
       total_purchase:
-        type: number
+        type: integer
     type: object
   models.TopProduct:
     properties:
+      net_sales_rp:
+        type: integer
       product_id:
         type: integer
       product_name:
@@ -405,7 +935,18 @@ definitions:
       total_qty:
         type: integer
       total_sales:
-        type: number
+        type: integer
+    type: object
+  repositories.UserProfile:
+    properties:
+      is_active:
+        type: boolean
+      role:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
     type: object
 info:
   contact: {}
@@ -413,9 +954,199 @@ info:
   title: Northwind API
   version: "1.0"
 paths:
+  /api/v1/audit-logs:
+    get:
+      parameters:
+      - description: Aksi persis
+        in: query
+        name: action
+        type: string
+      - description: Jenis objek
+        in: query
+        name: object_type
+        type: string
+      - description: ID objek
+        in: query
+        name: object_id
+        type: string
+      - description: ID pelaku
+        in: query
+        name: actor_user_id
+        type: integer
+      - description: Tanggal awal Jakarta, inklusif
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif
+        in: query
+        name: date_to
+        type: string
+      - default: 20
+        description: Ukuran halaman 1–100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.AuditEntry'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat audit untuk admin dan pemilik
+      tags:
+      - Audit
+  /api/v1/auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Login dengan username dan password. Mengembalikan access token
+        dan refresh token.
+      parameters:
+      - description: Payload login
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.TokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      summary: Login pengguna
+      tags:
+      - Auth
+  /api/v1/auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Mencabut refresh token sesi saat ini.
+      parameters:
+      - description: Payload refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      summary: Logout sesi
+      tags:
+      - Auth
+  /api/v1/auth/me:
+    get:
+      description: Mengembalikan profil user dari access token.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.MeResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Profil user aktif
+      tags:
+      - Auth
+  /api/v1/auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Tukar refresh token valid menjadi access token baru dan refresh
+        token baru.
+      parameters:
+      - description: Payload refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.TokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      summary: Perpanjang sesi
+      tags:
+      - Auth
   /api/v1/categories:
     get:
-      description: Returns a list of all categories
+      description: Admin/pemilik melihat semua; sales hanya katalog aktif.
       produces:
       - application/json
       responses:
@@ -425,6 +1156,14 @@ paths:
             items:
               $ref: '#/definitions/models.Category'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -437,7 +1176,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new category
+      description: 'Khusus admin: membuat master data.'
       parameters:
       - description: Category to create
         in: body
@@ -452,6 +1191,18 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -463,7 +1214,7 @@ paths:
       - Categories
   /api/v1/categories/{id}:
     delete:
-      description: Deletes a category by ID
+      description: 'Khusus admin: menonaktifkan master tanpa menghapus riwayat.'
       parameters:
       - description: Category ID
         in: path
@@ -477,17 +1228,25 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Delete a category
+      summary: Deactivate a category
       tags:
       - Categories
     get:
-      description: Returns a single category by ID
+      description: Sales tidak dapat membaca katalog nonaktif melalui ID langsung.
       parameters:
       - description: Category ID
         in: path
@@ -501,6 +1260,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Category'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -513,7 +1280,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: Updates an existing category
+      description: |-
+        Khusus admin: mengubah master data.
+        Jika picture tidak dikirim, gambar kategori dipertahankan. Kirim null untuk mengosongkan gambar.
       parameters:
       - description: Category ID
         in: path
@@ -533,6 +1302,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -542,9 +1319,76 @@ paths:
       summary: Update a category
       tags:
       - Categories
+  /api/v1/categories/{id}/active:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID master
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Status tujuan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CustomerActiveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah status aktif category (khusus admin)
+      tags:
+      - Categories
   /api/v1/customers:
     get:
       description: Returns a list of all customers
+      parameters:
+      - description: Pencarian nama
+        in: query
+        name: q
+        type: string
+      - description: Status aktif
+        in: query
+        name: is_active
+        type: boolean
+      - default: 20
+        description: Ukuran halaman
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil dilewati
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -554,8 +1398,20 @@ paths:
             items:
               $ref: '#/definitions/models.Customer'
             type: array
-        "404":
-          description: Not Found
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
@@ -566,7 +1422,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new customer
+      description: Admin/sales membuat pelanggan; penanggung jawab untuk sales diambil
+        dari akun aktif.
       parameters:
       - description: Customer to create
         in: body
@@ -581,6 +1438,18 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/models.Customer'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -592,7 +1461,7 @@ paths:
       - Customers
   /api/v1/customers/{id}:
     delete:
-      description: Deletes a customer by ID
+      description: Menonaktifkan pelanggan tanpa menghapus riwayat (khusus admin)
       parameters:
       - description: Customer ID
         in: path
@@ -605,14 +1474,26 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.Customer'
+            $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Delete a customer
+      summary: Nonaktifkan pelanggan
       tags:
       - Customers
     get:
@@ -630,6 +1511,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Customer'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -642,7 +1531,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Updates an existing customer by ID
+      description: Admin mengubah semua pelanggan; sales hanya pelanggan aktif tanggung
+        jawabnya. sales_user_id hanya dapat diubah admin.
       parameters:
       - description: Customer ID
         in: path
@@ -661,7 +1551,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.Customer'
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -669,6 +1575,56 @@ paths:
       security:
       - BearerAuth: []
       summary: Update an existing customer
+      tags:
+      - Customers
+  /api/v1/customers/{id}/active:
+    patch:
+      consumes:
+      - application/json
+      description: Simpan perubahan status dan audit secara atomik. Status yang sama
+        tidak menambah audit.
+      parameters:
+      - description: ID pelanggan
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Status tujuan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CustomerActiveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah status aktif pelanggan (khusus admin)
       tags:
       - Customers
   /api/v1/employees:
@@ -800,9 +1756,63 @@ paths:
       summary: Update an employee
       tags:
       - Employees
+  /api/v1/inventory:
+    get:
+      description: Urut berdasarkan ID produk. Saldo dan indikator bernilai null jika
+        saldo belum tersedia. Filter low_stock mengabaikan produk tanpa saldo.
+      parameters:
+      - description: Filter status produk
+        in: query
+        name: is_active
+        type: boolean
+      - description: Filter stok tersedia kurang dari atau sama dengan batas minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - default: 50
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.InventoryItem'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar saldo persediaan untuk admin dan pemilik
+      tags:
+      - Inventory
   /api/v1/orders:
     get:
-      description: Returns a list of all orders
+      description: Admin/pemilik melihat semua pesanan legacy; sales hanya pesanan
+        dengan sales_user_id miliknya.
       produces:
       - application/json
       responses:
@@ -812,6 +1822,14 @@ paths:
             items:
               $ref: '#/definitions/models.Order'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -824,7 +1842,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new order
+      description: 'Khusus admin: membuat header legacy, bukan Draft MVP. sales_user_id
+        diambil dari akun admin; EmployeeID bukan identitas pemilik.'
       parameters:
       - description: Order to create
         in: body
@@ -839,6 +1858,14 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -850,7 +1877,8 @@ paths:
       - Orders
   /api/v1/orders/{id}:
     delete:
-      description: Deletes an existing order
+      description: Penghapusan permanen pesanan ditolak dengan 409. Pembatalan MVP
+        belum tersedia.
       parameters:
       - description: Order ID
         in: path
@@ -860,17 +1888,21 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: OK
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/models.SuccessResponse'
-        "500":
-          description: Internal Server Error
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Delete an order
+      summary: Tolak penghapusan permanen pesanan
       tags:
       - Orders
     get:
@@ -888,6 +1920,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Order'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -900,7 +1940,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Updates an existing order
+      description: 'Khusus admin: ubah header legacy. Gunakan PATCH owner untuk perubahan
+        penanggung jawab.'
       parameters:
       - description: Order ID
         in: path
@@ -920,6 +1961,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -947,6 +1996,14 @@ paths:
             items:
               $ref: '#/definitions/models.OrderDetail'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -956,9 +2013,60 @@ paths:
       summary: Get order details by Order ID
       tags:
       - Orders
+  /api/v1/orders/{id}/owner:
+    patch:
+      consumes:
+      - application/json
+      description: Tidak menebak akun dari EmployeeID. Perubahan pemilik dicatat atomik
+        dalam audit.
+      parameters:
+      - description: ID pesanan legacy
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Akun sales aktif
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.OrderOwnerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Tetapkan penanggung jawab pesanan legacy (khusus admin)
+      tags:
+      - Orders
   /api/v1/orders/paginated:
     get:
-      description: Returns a paginated list of orders
+      description: Daftar dan total pagination mengikuti scope sales. Maksimum page_size
+        100.
       parameters:
       - default: 1
         description: Page number
@@ -977,6 +2085,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Paginated-models_Order'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -988,7 +2104,36 @@ paths:
       - Orders
   /api/v1/products:
     get:
-      description: Returns a list of all products
+      description: 'Admin/pemilik melihat semua; sales hanya aktif. Harga legacy tidak
+        dikonversi: unit_price_rp/unit_name dapat null dan catalog_ready=false. Stok
+        hanya baca dari InventoryBalances.'
+      parameters:
+      - description: Pencarian nama
+        in: query
+        name: q
+        type: string
+      - description: Status aktif
+        in: query
+        name: is_active
+        type: boolean
+      - description: Kategori
+        in: query
+        name: category_id
+        type: integer
+      - description: Stok tersedia mencapai batas minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - default: 20
+        description: Ukuran halaman
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil dilewati
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -998,26 +2143,41 @@ paths:
             items:
               $ref: '#/definitions/models.Product'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get all products
+      summary: Daftar produk MVP
       tags:
       - Products
     post:
       consumes:
       - application/json
-      description: Creates a new product
+      description: Field inti wajib. Harga rupiah dan minimum stok integer nonnegatif;
+        kategori/supplier wajib aktif. is_active default true. Field stok, unit_price,
+        quantity_per_unit, discontinued, dan field tak dikenal ditolak. Saldo produk
+        baru nol; create/saldo/audit atomik.
       parameters:
-      - description: Product to create
+      - description: Produk MVP; nama 1–200 karakter, satuan 1–50 karakter
         in: body
-        name: product
+        name: request
         required: true
         schema:
-          $ref: '#/definitions/models.Product'
+          $ref: '#/definitions/handlers.ProductWriteRequest'
       produces:
       - application/json
       responses:
@@ -1025,20 +2185,33 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/models.Product'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Create a new product
+      summary: Buat produk (khusus admin)
       tags:
       - Products
   /api/v1/products/{id}:
     delete:
-      description: Deletes a product by ID
+      description: Khusus admin; tidak menghapus produk, stok, atau riwayat. Pengulangan
+        tidak menambah audit jika sudah nonaktif.
       parameters:
-      - description: Product ID
+      - description: ID produk positif
         in: path
         name: id
         required: true
@@ -1050,19 +2223,36 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Delete a product
+      summary: Nonaktifkan produk (alias kompatibilitas)
       tags:
       - Products
     get:
-      description: Returns a single product by ID
+      description: Sales tidak dapat membaca produk nonaktif. physical_qty/reserved_qty/available_qty
+        null jika saldo belum diinisialisasi; tidak menebak dari stok legacy.
       parameters:
-      - description: Product ID
+      - description: ID produk positif
         in: path
         name: id
         required: true
@@ -1074,31 +2264,49 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Product'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get product by ID
+      summary: Detail produk MVP
       tags:
       - Products
     put:
       consumes:
       - application/json
-      description: Updates an existing product
+      description: PUT mewajibkan semua field inti; is_active yang tidak dikirim dipertahankan.
+        Harga lama dan stok tidak diubah. Relasi wajib aktif. Perubahan dan audit
+        disimpan dalam satu transaksi.
       parameters:
-      - description: Product ID
+      - description: ID produk positif
         in: path
         name: id
         required: true
         type: integer
-      - description: Product to update
+      - description: Profil produk lengkap
         in: body
-        name: product
+        name: request
         required: true
         schema:
-          $ref: '#/definitions/models.Product'
+          $ref: '#/definitions/handlers.ProductWriteRequest'
       produces:
       - application/json
       responses:
@@ -1106,20 +2314,91 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Product'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Update a product
+      summary: Ganti profil produk (khusus admin)
+      tags:
+      - Products
+  /api/v1/products/{id}/active:
+    patch:
+      consumes:
+      - application/json
+      description: Aktivasi memerlukan seluruh field MVP dan relasi aktif. Nonaktivasi
+        tidak menghapus riwayat/stok. Mengirim status yang sama tidak menambah audit
+        ulang. Payload hanya is_active boolean.
+      parameters:
+      - description: ID produk positif
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Status tujuan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.ProductActiveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Product'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Aktifkan/nonaktifkan produk (khusus admin)
       tags:
       - Products
   /api/v1/products/{id}/category:
     get:
-      description: Returns the category for a given product ID
+      description: Sales hanya dapat membaca relasi aktif dari produk aktif.
       parameters:
-      - description: Product ID
+      - description: ID produk positif
         in: path
         name: id
         required: true
@@ -1131,20 +2410,36 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.ProductCategory'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get category for a product
+      summary: Kategori produk
       tags:
       - Products
   /api/v1/products/{id}/supplier:
     get:
-      description: Returns the supplier for a given product ID
+      description: Sales hanya dapat membaca relasi aktif dari produk aktif.
       parameters:
-      - description: Product ID
+      - description: ID produk positif
         in: path
         name: id
         required: true
@@ -1156,52 +2451,18 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.ProductSupplier'
-        "500":
-          description: Internal Server Error
+        "400":
+          description: Bad Request
           schema:
             $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get supplier for a product
-      tags:
-      - Products
-  /api/v1/regions:
-    get:
-      description: Returns a list of all regions
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.Region'
-            type: array
-        "500":
-          description: Internal Server Error
+        "401":
+          description: Unauthorized
           schema:
             $ref: '#/definitions/models.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get all regions
-      tags:
-      - Regions
-  /api/v1/regions/{id}:
-    get:
-      description: Returns a single region by ID
-      parameters:
-      - description: Region ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
+        "403":
+          description: Forbidden
           schema:
-            $ref: '#/definitions/models.Region'
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -1212,12 +2473,28 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get region by ID
+      summary: Supplier produk
       tags:
-      - Regions
+      - Products
   /api/v1/reports/average-order-value:
     get:
-      description: Returns the average value of orders
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1225,14 +2502,25 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.AverageOrderValue'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Average order value
+      summary: Rata-rata nilai item neto per pesanan Completed dalam rupiah bulat
       tags:
       - Reports
   /api/v1/reports/customer-growth:
     get:
-      description: Returns customer growth over time
       produces:
       - application/json
       responses:
@@ -1242,31 +2530,88 @@ paths:
             items:
               $ref: '#/definitions/models.CustomerGrowth'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Customer growth
+      summary: Jumlah pelanggan baru berdasarkan penyelesaian pertama
       tags:
       - Reports
-  /api/v1/reports/employee-performance:
+  /api/v1/reports/dashboard:
     get:
-      description: Returns performance metrics for employees
+      description: Periode berlaku untuk penjualan Completed. Pesanan aktif dan stok
+        rendah mencerminkan kondisi saat ini. Daftar stok rendah berisi maksimal 20
+        produk aktif pertama berdasarkan ID.
+      parameters:
+      - description: Tanggal mulai Jakarta inklusif
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta inklusif
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif RFC3339 inklusif
+        in: query
+        name: from
+        type: string
+      - description: Alternatif RFC3339 eksklusif
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/models.EmployeePerformance'
-            type: array
+            $ref: '#/definitions/models.BusinessDashboard'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Employee performance
+      summary: Dashboard operasional perusahaan
       tags:
       - Reports
   /api/v1/reports/inventory-status:
     get:
-      description: Returns current inventory levels and status
+      description: Urut berdasarkan ID produk. Saldo dan indikator bernilai null jika
+        saldo belum tersedia. Filter low_stock mengabaikan produk tanpa saldo.
+      parameters:
+      - description: Filter status produk
+        in: query
+        name: is_active
+        type: boolean
+      - description: Filter stok tersedia kurang dari atau sama dengan batas minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - default: 50
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -1274,16 +2619,48 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/models.InventoryStatus'
+              $ref: '#/definitions/models.InventoryItem'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Inventory status
+      summary: Daftar saldo persediaan untuk admin dan pemilik
       tags:
-      - Reports
+      - Inventory
   /api/v1/reports/monthly-sales:
     get:
-      description: Returns sales totals grouped by month
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1293,14 +2670,25 @@ paths:
             items:
               $ref: '#/definitions/models.MonthlySales'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Monthly sales
+      summary: Penjualan neto per bulan Jakarta
       tags:
       - Reports
   /api/v1/reports/order-status-summary:
     get:
-      description: Returns a breakdown of orders by status
       produces:
       - application/json
       responses:
@@ -1310,48 +2698,38 @@ paths:
             items:
               $ref: '#/definitions/models.OrderStatusSummary'
             type: array
-      security:
-      - BearerAuth: []
-      summary: Order status summary
-      tags:
-      - Reports
-  /api/v1/reports/product-profitability:
-    get:
-      description: Returns profitability metrics for products
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
+        "401":
+          description: Unauthorized
           schema:
-            items:
-              $ref: '#/definitions/models.ProductProfitability'
-            type: array
-      security:
-      - BearerAuth: []
-      summary: Product profitability
-      tags:
-      - Reports
-  /api/v1/reports/region-sales:
-    get:
-      description: Returns sales grouped by region
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
-            items:
-              $ref: '#/definitions/models.RegionSales'
-            type: array
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Region sales
+      summary: Jumlah pesanan MVP per status
       tags:
       - Reports
   /api/v1/reports/sales-by-category:
     get:
-      description: Returns sales report grouped by category
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1361,14 +2739,42 @@ paths:
             items:
               $ref: '#/definitions/models.SalesByCategory'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Sales by category
+      summary: Penjualan neto berdasarkan kategori produk saat ini
       tags:
       - Reports
   /api/v1/reports/sales-by-employee:
     get:
-      description: Returns sales report grouped by employee
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1378,29 +2784,85 @@ paths:
             items:
               $ref: '#/definitions/models.SalesByEmployee'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Sales by employee
+      summary: Penjualan neto berdasarkan pengguna sales
       tags:
       - Reports
   /api/v1/reports/sales-summary:
     get:
-      description: Returns an overall sales summary
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.SalesSummary'
+            $ref: '#/definitions/models.CompletedSalesSummary'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Sales summary
+      summary: Ringkasan Completed setelah diskon dengan ongkos kirim terpisah
       tags:
       - Reports
   /api/v1/reports/top-customers:
     get:
-      description: Returns customers with the highest total purchases
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1410,14 +2872,42 @@ paths:
             items:
               $ref: '#/definitions/models.TopCustomer'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Top customers by total purchases
+      summary: Pelanggan teratas berdasarkan penjualan neto
       tags:
       - Reports
   /api/v1/reports/top-products:
     get:
-      description: Returns products with the highest sales
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1427,14 +2917,42 @@ paths:
             items:
               $ref: '#/definitions/models.TopProduct'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Top selling products
+      summary: Produk terlaris berdasarkan jumlah terjual
       tags:
       - Reports
   /api/v1/reports/top-suppliers:
     get:
-      description: Returns suppliers ranked by performance or volume
+      parameters:
+      - description: Tanggal mulai Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir Jakarta, inklusif (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Alternatif waktu mulai inklusif (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: Alternatif waktu akhir eksklusif (RFC3339)
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -1444,14 +2962,465 @@ paths:
             items:
               $ref: '#/definitions/models.TopSupplier'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Top suppliers
+      summary: Penjualan neto berdasarkan supplier produk saat ini
       tags:
       - Reports
+  /api/v1/sales-orders:
+    get:
+      parameters:
+      - description: Cari nomor pesanan, referensi kirim, atau nama pelanggan
+        in: query
+        name: q
+        type: string
+      - description: Status
+        enum:
+        - Draft
+        - Confirmed
+        - Shipped
+        - Completed
+        - Cancelled
+        in: query
+        name: status
+        type: string
+      - description: Filter ID penanggung jawab
+        in: query
+        name: sales_user_id
+        type: integer
+      - description: Filter ID pelanggan secara persis
+        in: query
+        name: customer_id
+        type: string
+      - description: Tanggal pesanan awal, inklusif
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal pesanan akhir, inklusif
+        in: query
+        name: date_to
+        type: string
+      - default: 20
+        description: Ukuran halaman 1–100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.SalesOrderListItem'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar pesanan MVP sesuai cakupan akun
+      tags:
+      - SalesOrders
+    post:
+      consumes:
+      - application/json
+      description: Admin dan sales membuat draft dengan snapshot harga dan peringatan
+        stok tanpa reservasi.
+      parameters:
+      - description: Kunci per akun dan operasi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data draft
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DraftInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.DraftResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat draft pesanan MVP
+      tags:
+      - SalesOrders
+  /api/v1/sales-orders/{id}:
+    get:
+      description: Sales hanya dapat membaca pesanan sendiri. Admin dan pemilik dapat
+        membaca semua pesanan MVP.
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SalesOrderDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail pesanan MVP
+      tags:
+      - SalesOrders
+    put:
+      consumes:
+      - application/json
+      description: Ganti isi draft menggunakan versi terakhir. Konflik versi atau
+        status menghasilkan 409.
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Isi draft lengkap dan versi terakhir
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DraftUpdate'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DraftResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah draft pesanan MVP
+      tags:
+      - SalesOrders
+  /api/v1/sales-orders/{id}/cancel:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Kunci per akun, pesanan, dan aksi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data aksi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.SalesOrderCancel'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SalesOrderTransitionResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Batalkan pesanan dengan alasan (khusus admin)
+      tags:
+      - SalesOrders
+  /api/v1/sales-orders/{id}/complete:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Kunci per akun, pesanan, dan aksi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data aksi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.SalesOrderComplete'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SalesOrderTransitionResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Catat penerimaan pelanggan (khusus admin)
+      tags:
+      - SalesOrders
+  /api/v1/sales-orders/{id}/confirm:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Kunci per akun, pesanan, dan aksi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SalesOrderTransitionResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Konfirmasi dan reservasi pesanan (khusus admin)
+      tags:
+      - SalesOrders
+  /api/v1/sales-orders/{id}/ship:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pesanan MVP
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Kunci per akun, pesanan, dan aksi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data aksi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.SalesOrderShip'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SalesOrderTransitionResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Kirim pesanan dan keluarkan stok (khusus admin)
+      tags:
+      - SalesOrders
   /api/v1/shippers:
     get:
-      description: Returns a list of all shippers
+      description: Admin/pemilik melihat semua; sales hanya katalog aktif.
       produces:
       - application/json
       responses:
@@ -1461,6 +3430,14 @@ paths:
             items:
               $ref: '#/definitions/models.Shipper'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1473,7 +3450,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new shipper
+      description: 'Khusus admin: membuat master data.'
       parameters:
       - description: Shipper to create
         in: body
@@ -1487,7 +3464,19 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/models.Shipper'
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1499,7 +3488,7 @@ paths:
       - Shippers
   /api/v1/shippers/{id}:
     delete:
-      description: Deletes a shipper by ID
+      description: 'Khusus admin: menonaktifkan master tanpa menghapus riwayat.'
       parameters:
       - description: Shipper ID
         in: path
@@ -1511,6 +3500,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -1521,11 +3518,11 @@ paths:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Delete a shipper
+      summary: Deactivate a shipper
       tags:
       - Shippers
     get:
-      description: Returns a single shipper by ID
+      description: Sales tidak dapat membaca katalog nonaktif melalui ID langsung.
       parameters:
       - description: Shipper ID
         in: path
@@ -1539,6 +3536,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Shipper'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -1555,7 +3560,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: Updates an existing shipper by ID
+      description: 'Khusus admin: mengubah master data.'
       parameters:
       - description: Shipper ID
         in: path
@@ -1574,9 +3579,17 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.Shipper'
+            $ref: '#/definitions/models.SuccessResponse'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/models.ErrorResponse'
         "404":
@@ -1592,9 +3605,310 @@ paths:
       summary: Update an existing shipper
       tags:
       - Shippers
+  /api/v1/shippers/{id}/active:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID master
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Status tujuan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CustomerActiveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah status aktif shipper (khusus admin)
+      tags:
+      - Shippers
+  /api/v1/stock-adjustments:
+    get:
+      parameters:
+      - default: 20
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.AdjustmentSummary'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar penyesuaian stok untuk admin dan pemilik
+      tags:
+      - StockAdjustments
+    post:
+      consumes:
+      - application/json
+      description: Mengubah stok fisik sesuai delta tanpa mengubah reservasi. Replay
+        dalam akun yang sama mengembalikan respons 201 yang tersimpan.
+      parameters:
+      - description: Kunci per akun dan operasi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data penyesuaian. Tanggal YYYY-MM-DD
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.AdjustmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.AdjustmentResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Catat penyesuaian stok (khusus admin)
+      tags:
+      - StockAdjustments
+  /api/v1/stock-movements:
+    get:
+      description: Urut dari waktu terbaru lalu ID terbesar. Periode inklusif dalam
+        tanggal bisnis Asia/Jakarta. actor_user_id dapat null untuk saldo pembukaan.
+      parameters:
+      - description: ID produk positif
+        in: query
+        name: product_id
+        type: integer
+      - description: Jenis mutasi
+        enum:
+        - OPENING
+        - RECEIPT
+        - ADJUSTMENT_PLUS
+        - ADJUSTMENT_MINUS
+        - ORDER_RESERVE
+        - ORDER_RELEASE
+        - ORDER_SHIP
+        in: query
+        name: mutation_type
+        type: string
+      - description: Tanggal awal YYYY-MM-DD (inklusif)
+        in: query
+        name: date_from
+        type: string
+      - description: Tanggal akhir YYYY-MM-DD (inklusif)
+        in: query
+        name: date_to
+        type: string
+      - default: 20
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.StockMovement'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat mutasi stok untuk admin dan pemilik
+      tags:
+      - StockMovements
+  /api/v1/stock-receipts:
+    get:
+      parameters:
+      - default: 20
+        description: Jumlah hasil 1 sampai 100
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Jumlah hasil yang dilewati
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.ReceiptSummary'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar penerimaan barang untuk admin dan pemilik
+      tags:
+      - StockReceipts
+    post:
+      consumes:
+      - application/json
+      description: Menambah stok fisik tanpa mengubah reservasi. Replay dalam akun
+        yang sama mengembalikan respons 201 yang tersimpan.
+      parameters:
+      - description: Kunci per akun dan operasi, maksimal 128 byte
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Data penerimaan. Tanggal YYYY-MM-DD
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.ReceiptRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.ReceiptResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Catat penerimaan barang (khusus admin)
+      tags:
+      - StockReceipts
   /api/v1/suppliers:
     get:
-      description: Returns a list of all suppliers
+      description: Admin/pemilik melihat semua; sales hanya katalog aktif.
       produces:
       - application/json
       responses:
@@ -1604,6 +3918,14 @@ paths:
             items:
               $ref: '#/definitions/models.Supplier'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1616,7 +3938,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new supplier
+      description: 'Khusus admin: membuat master data.'
       parameters:
       - description: Supplier to create
         in: body
@@ -1631,6 +3953,18 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1642,7 +3976,7 @@ paths:
       - Suppliers
   /api/v1/suppliers/{id}:
     delete:
-      description: Deletes a supplier by ID
+      description: 'Khusus admin: menonaktifkan master tanpa menghapus riwayat.'
       parameters:
       - description: Supplier ID
         in: path
@@ -1656,17 +3990,25 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Delete a supplier
+      summary: Deactivate a supplier
       tags:
       - Suppliers
     get:
-      description: Returns a single supplier by ID
+      description: Sales tidak dapat membaca katalog nonaktif melalui ID langsung.
       parameters:
       - description: Supplier ID
         in: path
@@ -1680,6 +4022,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.Supplier'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -1692,7 +4042,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: Updates an existing supplier
+      description: 'Khusus admin: mengubah master data.'
       parameters:
       - description: Supplier ID
         in: path
@@ -1712,6 +4062,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1721,16 +4079,65 @@ paths:
       summary: Update a supplier
       tags:
       - Suppliers
-  /api/v1/territories/{id}/employees:
-    get:
-      description: Returns a list of employees associated with a specific territory
-        ID
+  /api/v1/suppliers/{id}/active:
+    patch:
+      consumes:
+      - application/json
       parameters:
-      - description: Territory ID
+      - description: ID master
         in: path
         name: id
         required: true
-        type: string
+        type: integer
+      - description: Status tujuan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CustomerActiveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah status aktif supplier (khusus admin)
+      tags:
+      - Suppliers
+  /api/v1/users:
+    get:
+      parameters:
+      - description: Batas 1–100, default 50
+        in: query
+        name: limit
+        type: integer
+      - description: Offset, default 0
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -1738,15 +4145,132 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/models.Employee'
+              $ref: '#/definitions/repositories.UserProfile'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/models.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get employees by territory ID
+      summary: Daftar akun internal (khusus admin)
       tags:
-      - Regions
+      - Users
+    post:
+      consumes:
+      - application/json
+      description: Username, password, dan role wajib. Role admin/sales/owner; password
+        12–72 byte; is_active default true.
+      parameters:
+      - description: Akun baru
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/repositories.UserProfile'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat akun internal (khusus admin)
+      tags:
+      - Users
+  /api/v1/users/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Ubah field yang dikirim. Penonaktifan mencabut refresh session;
+        admin aktif terakhir tidak boleh dinonaktifkan/diturunkan rolenya.
+      parameters:
+      - description: ID akun
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Perubahan akun
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/repositories.UserProfile'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah akun internal (khusus admin)
+      tags:
+      - Users
+securityDefinitions:
+  BearerAuth:
+    description: 'Di Swagger UI cukup tempel access_token; prefix Bearer ditambahkan
+      otomatis. Client lain mengirim Authorization: Bearer <access_token>.'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

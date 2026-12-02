@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -16,9 +17,10 @@ type ShipperRepository struct {
 func (r *ShipperRepository) GetAllShippers(ctx context.Context) ([]models.Shipper, error) {
 	rows, err := r.DB.QueryContext(ctx, `
 		SELECT
-			ShipperID, CompanyName, Phone
+			ShipperID, CompanyName, Phone, IsActive
 		FROM Shippers
-	`)
+ WHERE (? = 0 OR IsActive=1)
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("failed to query shippers")
 		return nil, fmt.Errorf("error fetching shippers: %w", err)
@@ -28,7 +30,7 @@ func (r *ShipperRepository) GetAllShippers(ctx context.Context) ([]models.Shippe
 	var shippers []models.Shipper
 	for rows.Next() {
 		var shipper models.Shipper
-		if err := rows.Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone); err != nil {
+		if err := rows.Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone, &shipper.IsActive); err != nil {
 			log.Error().Err(err).Msg("failed to scan shipper")
 			return nil, fmt.Errorf("error scanning shipper: %w", err)
 		}
@@ -45,10 +47,10 @@ func (r *ShipperRepository) GetShipperByID(ctx context.Context, id int) (models.
 	var shipper models.Shipper
 	err := r.DB.QueryRowContext(ctx, `
 		SELECT
-			ShipperID, CompanyName, Phone
+			ShipperID, CompanyName, Phone, IsActive
 		FROM Shippers
-		WHERE ShipperID = ?
-	`, id).Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone)
+		WHERE ShipperID = ? AND (?=0 OR IsActive=1)
+	`, id, access.SalesScope(ctx)).Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone, &shipper.IsActive)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return shipper, fmt.Errorf("shipper with ID %d not found", id)
@@ -60,36 +62,19 @@ func (r *ShipperRepository) GetShipperByID(ctx context.Context, id int) (models.
 }
 
 func (r *ShipperRepository) CreateShipper(ctx context.Context, shipper models.Shipper) (int64, error) {
-	result, err := r.DB.ExecContext(
-		ctx,
-		"INSERT INTO Shippers (CompanyName, Phone) VALUES (?, ?)",
-		shipper.CompanyName, shipper.Phone,
-	)
-	if err != nil {
-		log.Error().Err(err).Msg("Error creating shipper")
-		return 0, fmt.Errorf("error creating shipper: %w", err)
-	}
-	return result.LastInsertId()
+	return createMaster(ctx, r.DB, "Shippers", "ShipperID", "INSERT INTO Shippers (CompanyName, Phone) VALUES (?, ?)",
+		shipper.CompanyName, shipper.Phone)
 }
 
 func (r *ShipperRepository) UpdateShipper(ctx context.Context, shipper *models.Shipper) error {
-	_, err := r.DB.ExecContext(
-		ctx,
-		"UPDATE Shippers SET CompanyName = ?, Phone = ? WHERE ShipperID = ?",
-		shipper.CompanyName, shipper.Phone, shipper.ShipperID,
-	)
-	if err != nil {
-		log.Error().Err(err).Msg("Error updating shipper")
-		return fmt.Errorf("error updating shipper: %w", err)
-	}
-	return nil
+	return updateMaster(ctx, r.DB, "Shippers", "ShipperID", int64(shipper.ShipperID), "UPDATE Shippers SET CompanyName = ?, Phone = ? WHERE ShipperID = ?",
+		shipper.CompanyName, shipper.Phone, shipper.ShipperID)
 }
 
 func (r *ShipperRepository) DeleteShipper(ctx context.Context, id int) error {
-	_, err := r.DB.ExecContext(ctx, "DELETE FROM Shippers WHERE ShipperID = ?", id)
-	if err != nil {
-		log.Error().Err(err).Msg("Error deleting shipper")
-		return fmt.Errorf("error deleting shipper: %w", err)
-	}
-	return nil
+	return r.SetActive(ctx, id, false)
+}
+
+func (r *ShipperRepository) SetActive(ctx context.Context, id int, active bool) error {
+	return setMasterActive(ctx, r.DB, "Shippers", "ShipperID", int64(id), active)
 }

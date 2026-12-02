@@ -1,26 +1,38 @@
 package models
 
+// Product adalah katalog MVP; field legacy tidak diperlakukan sebagai harga rupiah atau stok aktual.
 type Product struct {
-	ProductID       int     `json:"product_id"`
-	ProductName     string  `json:"product_name"`
-	SupplierID      *int    `json:"supplier_id,omitempty"`
-	CategoryID      *int    `json:"category_id,omitempty"`
-	QuantityPerUnit *string `json:"quantity_per_unit,omitempty"`
-	UnitPrice       float64 `json:"unit_price"`
-	UnitsInStock    int     `json:"units_in_stock"`
-	UnitsOnOrder    int     `json:"units_on_order"`
-	ReorderLevel    int     `json:"reorder_level"`
-	Discontinued    string  `json:"discontinued"`
+	ProductID      int64   `json:"product_id"`
+	ProductName    string  `json:"product_name"`
+	SupplierID     *int64  `json:"supplier_id"`
+	CategoryID     *int64  `json:"category_id"`
+	UnitName       *string `json:"unit_name"`
+	UnitPriceRp    *int64  `json:"unit_price_rp"`
+	MinStockQty    int64   `json:"min_stock_qty"`
+	IsActive       bool    `json:"is_active"`
+	CatalogReady   bool    `json:"catalog_ready"`
+	InventoryReady bool    `json:"inventory_ready"`
+	PhysicalQty    *int64  `json:"physical_qty"`
+	ReservedQty    *int64  `json:"reserved_qty"`
+	AvailableQty   *int64  `json:"available_qty"`
+	IsLowStock     *bool   `json:"is_low_stock"`
 }
 
-// GetSupplierByProductID mengembalikan SupplierID & CompanyName (minimalis untuk endpoint /products/{id}/supplier)
+type ProductInput struct {
+	ProductName string `json:"product_name"`
+	SupplierID  int64  `json:"supplier_id"`
+	CategoryID  int64  `json:"category_id"`
+	UnitName    string `json:"unit_name"`
+	UnitPriceRp int64  `json:"unit_price_rp"`
+	MinStockQty int64  `json:"min_stock_qty"`
+	IsActive    *bool  `json:"is_active,omitempty"`
+}
+
 type ProductSupplier struct {
-	SupplierID  int    `json:"supplier_id"`
+	SupplierID  int64  `json:"supplier_id"`
 	CompanyName string `json:"company_name"`
 }
-
-// GetCategoryByProductID mengembalikan CategoryID & CategoryName (untuk endpoint /products/{id}/category)
 type ProductCategory struct {
-	CategoryID   int    `json:"category_id"`
+	CategoryID   int64  `json:"category_id"`
 	CategoryName string `json:"category_name"`
 }

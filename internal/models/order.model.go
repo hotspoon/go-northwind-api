@@ -1,6 +1,7 @@
 package models
 
 type Order struct {
+	SalesUserID    *int64   `json:"sales_user_id"`
 	OrderID        int64    `json:"order_id" db:"OrderID"`                // INTEGER, PK, Auto Increment, Not Null
 	CustomerID     *string  `json:"customer_id" db:"CustomerID"`          // TEXT, nullable
 	EmployeeID     *int64   `json:"employee_id" db:"EmployeeID"`          // INTEGER, nullable

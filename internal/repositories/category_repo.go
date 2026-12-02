@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -14,27 +15,18 @@ type CategoryRepository struct {
 }
 
 func (r *CategoryRepository) CreateCategory(ctx context.Context, c *models.Category) (int64, error) {
-	result, err := r.DB.ExecContext(ctx, `
+	return createMaster(ctx, r.DB, "Categories", "CategoryID", `
 		INSERT INTO Categories (CategoryName, Description, Picture)
 		VALUES (?, ?, ?)
 	`, c.CategoryName, c.Description, c.Picture)
-	if err != nil {
-		log.Error().Err(err).Msg("error creating category")
-		return 0, fmt.Errorf("error creating category: %w", err)
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		log.Error().Err(err).Msg("error getting last insert id for category")
-		return 0, fmt.Errorf("error getting last insert id: %w", err)
-	}
-	return id, nil
 }
 
 func (r *CategoryRepository) GetAllCategories(ctx context.Context) ([]models.Category, error) {
 	rows, err := r.DB.QueryContext(ctx, `
-		SELECT CategoryID, CategoryName, Description
+		SELECT CategoryID, CategoryName, Description, IsActive
 		FROM Categories
-	`)
+ WHERE (? = 0 OR IsActive=1)
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching categories")
 		return nil, fmt.Errorf("error fetching categories: %w", err)
@@ -44,7 +36,7 @@ func (r *CategoryRepository) GetAllCategories(ctx context.Context) ([]models.Cat
 	var categories []models.Category
 	for rows.Next() {
 		var category models.Category
-		if err := rows.Scan(&category.CategoryID, &category.CategoryName, &category.Description); err != nil {
+		if err := rows.Scan(&category.CategoryID, &category.CategoryName, &category.Description, &category.IsActive); err != nil {
 			log.Error().Err(err).Msg("error scanning category row")
 			return nil, fmt.Errorf("error scanning category row: %w", err)
 		}
@@ -60,10 +52,10 @@ func (r *CategoryRepository) GetAllCategories(ctx context.Context) ([]models.Cat
 func (r *CategoryRepository) GetCategoryByID(ctx context.Context, id int) (models.Category, error) {
 	var category models.Category
 	err := r.DB.QueryRowContext(ctx, `
-		SELECT CategoryID, CategoryName, Description
+		SELECT CategoryID, CategoryName, Description, IsActive
 		FROM Categories
-		WHERE CategoryID = ?
-	`, id).Scan(&category.CategoryID, &category.CategoryName, &category.Description)
+		WHERE CategoryID = ? AND (?=0 OR IsActive=1)
+	`, id, access.SalesScope(ctx)).Scan(&category.CategoryID, &category.CategoryName, &category.Description, &category.IsActive)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			log.Warn().Int("id", id).Msg("category not found")
@@ -75,42 +67,18 @@ func (r *CategoryRepository) GetCategoryByID(ctx context.Context, id int) (model
 	return category, nil
 }
 
-func (r *CategoryRepository) UpdateCategory(ctx context.Context, c *models.Category) error {
-	result, err := r.DB.ExecContext(ctx, `
+func (r *CategoryRepository) UpdateCategory(ctx context.Context, c *models.Category, replacePicture bool) error {
+	return updateMaster(ctx, r.DB, "Categories", "CategoryID", int64(c.CategoryID), `
 		UPDATE Categories
-		SET CategoryName = ?, Description = ?, Picture = ?
+		SET CategoryName = ?, Description = ?, Picture = CASE WHEN ? THEN ? ELSE Picture END
 		WHERE CategoryID = ?
-	`, c.CategoryName, c.Description, c.Picture, c.CategoryID)
-	if err != nil {
-		log.Error().Err(err).Int64("id", c.CategoryID).Msg("error updating category")
-		return fmt.Errorf("error updating category: %w", err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int64("id", c.CategoryID).Msg("error getting rows affected for category update")
-		return fmt.Errorf("error getting rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		log.Warn().Int64("id", c.CategoryID).Msg("no category found to update")
-		return fmt.Errorf("category not found")
-	}
-	return nil
+	`, c.CategoryName, c.Description, replacePicture, c.Picture, c.CategoryID)
 }
 
 func (r *CategoryRepository) DeleteCategory(ctx context.Context, id int) error {
-	result, err := r.DB.ExecContext(ctx, `DELETE FROM Categories WHERE CategoryID = ?`, id)
-	if err != nil {
-		log.Error().Err(err).Int("id", id).Msg("error deleting category")
-		return fmt.Errorf("error deleting category: %w", err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int("id", id).Msg("error getting rows affected for category delete")
-		return fmt.Errorf("error getting rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		log.Warn().Int("id", id).Msg("no category found to delete")
-		return fmt.Errorf("category not found")
-	}
-	return nil
+	return r.SetActive(ctx, id, false)
+}
+
+func (r *CategoryRepository) SetActive(ctx context.Context, id int, active bool) error {
+	return setMasterActive(ctx, r.DB, "Categories", "CategoryID", int64(id), active)
 }

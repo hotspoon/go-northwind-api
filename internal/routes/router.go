@@ -5,8 +5,8 @@ import (
 	"database/sql"
 
 	"northwind-api/internal/handlers"
+	"northwind-api/internal/middleware"
 	"northwind-api/internal/repositories"
-	"northwind-api/internal/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -18,8 +18,9 @@ type ConfigView interface {
 }
 
 type Deps struct {
-	DB     *sql.DB
-	Config ConfigView
+	DB        *sql.DB
+	Config    ConfigView
+	JWTSecret string
 }
 
 func Register(e *gin.Engine, d Deps) {
@@ -45,9 +46,6 @@ func Register(e *gin.Engine, d Deps) {
 	orderRepo := &repositories.OrderRepository{DB: d.DB}
 	orderHandler := &handlers.OrderHandler{Repo: orderRepo}
 
-	regionRepo := &repositories.RegionRepository{DB: d.DB}
-	regionHandler := &handlers.RegionHandler{Repo: regionRepo}
-
 	reportRepo := &repositories.ReportRepository{DB: d.DB}
 	reportHandler := &handlers.ReportHandler{Repo: reportRepo}
 
@@ -56,14 +54,22 @@ func Register(e *gin.Engine, d Deps) {
 
 	// Versioned API group
 	api := e.Group("/api/" + d.Config.APIVer())
-
-	// Protected toggle
-	var protected *gin.RouterGroup
-	if d.Config.Env() == "production" {
-		protected = api.Group("", utils.AuthMiddlewareJWT())
-	} else {
-		protected = api.Group("")
+	authHandler := &handlers.AuthHandler{
+		Users:     &repositories.UserRepository{DB: d.DB},
+		JWTSecret: []byte(d.JWTSecret),
 	}
+
+	api.POST("/auth/login", authHandler.Login)
+	api.POST("/auth/refresh", authHandler.Refresh)
+	api.POST("/auth/logout", authHandler.Logout)
+	authenticated := middleware.AuthMiddlewareJWT(authHandler.Users, []byte(d.JWTSecret))
+	api.GET("/auth/me", authenticated, authHandler.Me)
+	protected := api.Group("", authenticated, middleware.BusinessPolicy(d.DB))
+	userHandler := &handlers.UserHandler{Users: authHandler.Users}
+	users := protected.Group("/users", middleware.RequireAdmin())
+	users.GET("", userHandler.List)
+	users.POST("", userHandler.Create)
+	users.PATCH("/:id", userHandler.Update)
 
 	// Feature groups
 	RegisterCustomerRoutes(protected, customerHandler)
@@ -73,7 +79,28 @@ func Register(e *gin.Engine, d Deps) {
 	RegisterCategoryRoutes(protected, categoryHandler)
 	RegisterSupplierRoutes(protected, supplierHandler)
 	RegisterOrderRoutes(protected, orderHandler)
-	RegisterRegionRoutes(protected, regionHandler)
-	RegisterTeritoryRoutes(protected, regionHandler)
 	RegisterReportRoutes(protected, reportHandler)
+	inventoryHandler := &handlers.InventoryHandler{Repo: &repositories.InventoryRepository{DB: d.DB}}
+	protected.GET("/inventory", inventoryHandler.List)
+	protected.GET("/reports/inventory-status", inventoryHandler.List)
+	receiptHandler := &handlers.ReceiptHandler{Repo: &repositories.ReceiptRepository{DB: d.DB}}
+	protected.GET("/stock-receipts", receiptHandler.List)
+	protected.POST("/stock-receipts", middleware.RequireAdmin(), receiptHandler.Create)
+	adjustmentHandler := &handlers.AdjustmentHandler{Repo: &repositories.AdjustmentRepository{DB: d.DB}}
+	protected.GET("/stock-adjustments", adjustmentHandler.List)
+	protected.POST("/stock-adjustments", middleware.RequireAdmin(), adjustmentHandler.Create)
+	movementHandler := &handlers.StockMovementHandler{Repo: &repositories.StockMovementRepository{DB: d.DB}}
+	protected.GET("/stock-movements", movementHandler.List)
+	draftHandler := &handlers.DraftHandler{Repo: &repositories.DraftRepository{DB: d.DB}}
+	protected.GET("/sales-orders", draftHandler.List)
+	auditHandler := &handlers.AuditHandler{Repo: &repositories.AuditRepository{DB: d.DB}}
+	protected.GET("/audit-logs", auditHandler.List)
+	protected.POST("/sales-orders", draftHandler.Create)
+	protected.GET("/sales-orders/:id", draftHandler.Get)
+	protected.PUT("/sales-orders/:id", draftHandler.Update)
+	transitions := protected.Group("/sales-orders/:id", middleware.RequireAdmin())
+	transitions.POST("/confirm", draftHandler.Confirm)
+	transitions.POST("/cancel", draftHandler.Cancel)
+	transitions.POST("/ship", draftHandler.Ship)
+	transitions.POST("/complete", draftHandler.Complete)
 }

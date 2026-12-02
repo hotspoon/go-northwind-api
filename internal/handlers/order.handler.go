@@ -15,27 +15,31 @@ type OrderHandler struct {
 }
 
 // @Summary Get all orders
-// @Description Returns a list of all orders
+// @Description Admin/pemilik melihat semua pesanan legacy; sales hanya pesanan dengan sales_user_id miliknya.
 // @Tags Orders
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Success 200 {array} models.Order
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/orders [get]
 func (h *OrderHandler) GetAll(c *gin.Context) {
 	orders, err := h.Repo.GetAllOrders(c.Request.Context())
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, orders)
 }
 
 // @Summary Get paginated orders
-// @Description Returns a paginated list of orders
+// @Description Daftar dan total pagination mengikuti scope sales. Maksimum page_size 100.
 // @Tags Orders
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(10)
 // @Success 200 {object} models.Paginated[models.Order]
@@ -60,7 +64,7 @@ func (h *OrderHandler) GetPaginated(c *gin.Context) {
 	// Fetch paginated orders
 	paginatedOrders, err := h.Repo.GetOrdersPage(c.Request.Context(), page, pageSize)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, paginatedOrders)
@@ -71,6 +75,8 @@ func (h *OrderHandler) GetPaginated(c *gin.Context) {
 // @Tags Orders
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Order ID"
 // @Success 200 {object} models.Order
 // @Failure 404 {object} models.ErrorResponse
@@ -79,18 +85,20 @@ func (h *OrderHandler) GetOne(c *gin.Context) {
 	id := c.Param("id")
 	order, err := h.Repo.GetOrderByID(c.Request.Context(), utils.ParseInt(id))
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, order)
 }
 
 // @Summary Create a new order
-// @Description Creates a new order
+// @Description Khusus admin: membuat header legacy, bukan Draft MVP. sales_user_id diambil dari akun admin; EmployeeID bukan identitas pemilik.
 // @Tags Orders
 // @Accept json
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param order body models.Order true "Order to create"
 // @Success 201 {object} models.SuccessResponse
 // @Failure 500 {object} models.ErrorResponse
@@ -98,13 +106,13 @@ func (h *OrderHandler) GetOne(c *gin.Context) {
 func (h *OrderHandler) Create(c *gin.Context) {
 	var order models.Order
 	if err := c.ShouldBindJSON(&order); err != nil {
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
 	id, err := h.Repo.CreateOrder(c.Request.Context(), &order)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 
@@ -114,11 +122,13 @@ func (h *OrderHandler) Create(c *gin.Context) {
 }
 
 // @Summary Update an order
-// @Description Updates an existing order
+// @Description Khusus admin: ubah header legacy. Gunakan PATCH owner untuk perubahan penanggung jawab.
 // @Tags Orders
 // @Accept json
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Order ID"
 // @Param order body models.Order true "Order to update"
 // @Success 200 {object} models.SuccessResponse
@@ -133,30 +143,24 @@ func (h *OrderHandler) Update(c *gin.Context) {
 	}
 	order.OrderID = int64(id)
 	if err := h.Repo.UpdateOrder(c.Request.Context(), &order); err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Order updated successfully"})
 }
 
-// @Summary Delete an order
-// @Description Deletes an existing order
+// @Summary Tolak penghapusan permanen pesanan
+// @Description Penghapusan permanen pesanan ditolak dengan 409. Pembatalan MVP belum tersedia.
 // @Tags Orders
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Order ID"
-// @Success 200 {object} models.SuccessResponse
-// @Failure 500 {object} models.ErrorResponse
+// @Failure 409 {object} models.ErrorResponse
 // @Router /api/v1/orders/{id} [delete]
 func (h *OrderHandler) Delete(c *gin.Context) {
-	id := c.Param("id")
-	err := h.Repo.DeleteOrder(c.Request.Context(), utils.ParseInt(id))
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Order deleted successfully"})
+	c.JSON(http.StatusConflict, gin.H{"error": "permanent order deletion is disabled"})
 }
 
 // GET /orders/{id}/details → detail item yang dipesan
@@ -165,6 +169,8 @@ func (h *OrderHandler) Delete(c *gin.Context) {
 // @Tags Orders
 // @Produce json
 // @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Param id path int true "Order ID"
 // @Success 200 {array} models.OrderDetail
 // @Failure 404 {object} models.ErrorResponse
@@ -173,8 +179,48 @@ func (h *OrderHandler) GetOrderDetails(c *gin.Context) {
 	id := c.Param("id")
 	details, err := h.Repo.GetOrderDetailsByOrderID(c.Request.Context(), utils.ParseInt(id))
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		userError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, details)
+}
+
+// AssignOwner godoc
+// @Summary Tetapkan penanggung jawab pesanan legacy (khusus admin)
+// @Description Tidak menebak akun dari EmployeeID. Perubahan pemilik dicatat atomik dalam audit.
+// @Tags Orders
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
+// @Param id path int true "ID pesanan legacy"
+// @Param request body handlers.OrderOwnerRequest true "Akun sales aktif"
+// @Success 200 {object} models.SuccessResponse
+// @Failure 400 {object} models.ErrorResponse
+// @Failure 401 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
+// @Failure 404 {object} models.ErrorResponse
+// @Failure 500 {object} models.ErrorResponse
+// @Router /api/v1/orders/{id}/owner [patch]
+func (h *OrderHandler) AssignOwner(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		c.JSON(400, gin.H{"error": "invalid order id"})
+		return
+	}
+	var req OrderOwnerRequest
+	if err = c.ShouldBindJSON(&req); err != nil || req.SalesUserID <= 0 {
+		c.JSON(400, gin.H{"error": "sales_user_id is required"})
+		return
+	}
+	if err = h.Repo.AssignOwner(c.Request.Context(), id, req.SalesUserID); err != nil {
+		userError(c, err)
+		return
+	}
+	c.JSON(200, models.SuccessResponse{Message: "order owner updated"})
+}
+
+type OrderOwnerRequest struct {
+	SalesUserID int64 `json:"sales_user_id" binding:"required"`
 }

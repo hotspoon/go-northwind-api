@@ -1,20 +1,15 @@
 package utils
 
 import (
-	"fmt"
-	"net/http"
-	"time"
-
-	"os"
-
-	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
-	"github.com/rs/zerolog/log"
-	"golang.org/x/crypto/bcrypt"
-
 	"crypto/rand"
 	"encoding/base64"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // GenerateJWT generates a JWT token for a username
@@ -25,40 +20,6 @@ func GenerateJWT(username string) (string, error) {
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(getJWTSecret()))
-}
-
-// AuthMiddlewareJWT checks for a valid JWT token in the Authorization header.
-func AuthMiddlewareJWT() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		var tokenString string
-
-		// Accept both "Bearer <token>" and "<token>"
-		if len(authHeader) > 7 && authHeader[:7] == "Bearer " {
-			tokenString = authHeader[7:]
-		} else {
-			tokenString = authHeader
-		}
-
-		if tokenString == "" {
-			c.Error(fmt.Errorf("missing token"))
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing token"})
-			return
-		}
-		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("unexpected signing method")
-			}
-			return []byte(getJWTSecret()), nil
-		})
-		if err != nil || !token.Valid {
-			log.Error().Err(err).Msg("Invalid token")
-			c.Error(fmt.Errorf("invalid token"))
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
-			return
-		}
-		c.Next()
-	}
 }
 
 func ParseInt(s string) int {

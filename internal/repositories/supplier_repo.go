@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"northwind-api/internal/access"
 	"northwind-api/internal/models"
 
 	"github.com/rs/zerolog/log"
@@ -27,9 +28,10 @@ func (r *SupplierRepository) GetAllSuppliers(ctx context.Context) ([]models.Supp
 			Country,
 			Phone,
 			Fax,
-			HomePage
+			HomePage, IsActive
 		FROM Suppliers
-	`)
+ WHERE (? = 0 OR IsActive=1)
+	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching suppliers")
 		return nil, fmt.Errorf("error fetching suppliers: %w", err)
@@ -51,7 +53,7 @@ func (r *SupplierRepository) GetAllSuppliers(ctx context.Context) ([]models.Supp
 			&supplier.Country,
 			&supplier.Phone,
 			&supplier.Fax,
-			&supplier.HomePage,
+			&supplier.HomePage, &supplier.IsActive,
 		); err != nil {
 			log.Error().Err(err).Msg("error scanning supplier")
 			return nil, fmt.Errorf("error scanning supplier: %w", err)
@@ -80,10 +82,10 @@ func (r *SupplierRepository) GetSupplierByID(ctx context.Context, id int) (model
 			Country,
 			Phone,
 			Fax,
-			HomePage
+			HomePage, IsActive
 		FROM Suppliers
-		WHERE SupplierID = ?
-	`, id).Scan(
+		WHERE SupplierID = ? AND (?=0 OR IsActive=1)
+	`, id, access.SalesScope(ctx)).Scan(
 		&supplier.SupplierID,
 		&supplier.CompanyName,
 		&supplier.ContactName,
@@ -95,7 +97,7 @@ func (r *SupplierRepository) GetSupplierByID(ctx context.Context, id int) (model
 		&supplier.Country,
 		&supplier.Phone,
 		&supplier.Fax,
-		&supplier.HomePage,
+		&supplier.HomePage, &supplier.IsActive,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -163,7 +165,7 @@ func (r *SupplierRepository) GetSuppliersByProductID(ctx context.Context, produc
 }
 
 func (r *SupplierRepository) CreateSupplier(ctx context.Context, s *models.Supplier) error {
-	result, err := r.DB.ExecContext(ctx, `
+	id, err := createMaster(ctx, r.DB, "Suppliers", "SupplierID", `
 		INSERT INTO Suppliers (
 			CompanyName,
 			ContactName,
@@ -188,23 +190,15 @@ func (r *SupplierRepository) CreateSupplier(ctx context.Context, s *models.Suppl
 		s.Country,
 		s.Phone,
 		s.Fax,
-		s.HomePage,
-	)
-	if err != nil {
-		log.Error().Err(err).Msg("error creating supplier")
-		return fmt.Errorf("error creating supplier: %w", err)
+		s.HomePage)
+	if err == nil {
+		s.SupplierID = id
 	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		log.Error().Err(err).Msg("error fetching last insert ID for supplier")
-		return fmt.Errorf("error fetching last insert ID: %w", err)
-	}
-	s.SupplierID = id
-	return nil
+	return err
 }
 
 func (r *SupplierRepository) UpdateSupplier(ctx context.Context, s *models.Supplier) error {
-	_, err := r.DB.ExecContext(ctx, `
+	return updateMaster(ctx, r.DB, "Suppliers", "SupplierID", int64(s.SupplierID), `
 		UPDATE Suppliers SET
 			CompanyName = ?,
 			ContactName = ?,
@@ -230,28 +224,13 @@ func (r *SupplierRepository) UpdateSupplier(ctx context.Context, s *models.Suppl
 		s.Phone,
 		s.Fax,
 		s.HomePage,
-		s.SupplierID,
-	)
-	if err != nil {
-		log.Error().Err(err).Msg("error updating supplier")
-		return fmt.Errorf("error updating supplier: %w", err)
-	}
-	return nil
+		s.SupplierID)
 }
 
 func (r *SupplierRepository) DeleteSupplier(ctx context.Context, id int) error {
-	result, err := r.DB.ExecContext(ctx, `DELETE FROM Suppliers WHERE SupplierID = ?`, id)
-	if err != nil {
-		log.Error().Err(err).Int("supplier_id", id).Msg("error deleting supplier")
-		return fmt.Errorf("error deleting supplier: %w", err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int("supplier_id", id).Msg("error fetching rows affected for delete supplier")
-		return fmt.Errorf("error fetching rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("supplier with ID %d not found", id)
-	}
-	return nil
+	return r.SetActive(ctx, id, false)
+}
+
+func (r *SupplierRepository) SetActive(ctx context.Context, id int, active bool) error {
+	return setMasterActive(ctx, r.DB, "Suppliers", "SupplierID", int64(id), active)
 }

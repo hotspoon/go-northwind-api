@@ -3,252 +3,208 @@ package repositories
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"northwind-api/internal/models"
+	"errors"
+	"strconv"
+	"strings"
+	"unicode/utf8"
 
-	"github.com/rs/zerolog/log"
+	"northwind-api/internal/access"
+	"northwind-api/internal/models"
 )
 
-type ProductRepository struct {
-	DB *sql.DB
-}
+type ProductRepository struct{ DB *sql.DB }
 
-func (r *ProductRepository) CreateProduct(ctx context.Context, p models.Product) (int64, error) {
-	result, err := r.DB.ExecContext(ctx, `
-		INSERT INTO Products
-			(ProductName, SupplierID, CategoryID, QuantityPerUnit, UnitPrice,
-			 UnitsInStock, UnitsOnOrder, ReorderLevel, Discontinued)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`,
-		p.ProductName,
-		p.SupplierID,      // *int -> akan menjadi NULL jika nil
-		p.CategoryID,      // *int
-		p.QuantityPerUnit, // *string
-		p.UnitPrice,
-		p.UnitsInStock,
-		p.UnitsOnOrder,
-		p.ReorderLevel,
-		p.Discontinued, // di Northwind klasik biasanya bool/int; di modelmu string
-	)
+var (
+	ErrInvalidProduct  = errors.New("invalid product fields or inactive/missing category/supplier")
+	ErrProductNotReady = errors.New("product configuration incomplete")
+)
+
+const productActive = `CAST(COALESCE(p.Discontinued,0) AS TEXT) IN ('0','false','FALSE','')`
+const productSelect = `SELECT p.ProductID,COALESCE(p.ProductName,''),p.SupplierID,p.CategoryID,p.UnitName,p.UnitPriceRp,COALESCE(p.ReorderLevel,0),CASE WHEN ` + productActive + ` THEN 1 ELSE 0 END,b.PhysicalQty,b.ReservedQty,COALESCE(c.IsActive,0),COALESCE(s.IsActive,0) FROM Products p LEFT JOIN InventoryBalances b ON b.ProductID=p.ProductID LEFT JOIN Categories c ON c.CategoryID=p.CategoryID LEFT JOIN Suppliers s ON s.SupplierID=p.SupplierID`
+
+type productScanner interface{ Scan(...any) error }
+
+func scanProduct(row productScanner) (models.Product, error) {
+	var p models.Product
+	var categoryActive, supplierActive bool
+	err := row.Scan(&p.ProductID, &p.ProductName, &p.SupplierID, &p.CategoryID, &p.UnitName, &p.UnitPriceRp, &p.MinStockQty, &p.IsActive, &p.PhysicalQty, &p.ReservedQty, &categoryActive, &supplierActive)
 	if err != nil {
-		log.Error().Err(err).Msg("error creating product")
-		return 0, fmt.Errorf("error creating product: %w", err)
+		return p, err
 	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		log.Error().Err(err).Msg("error getting last insert id for product")
-		return 0, fmt.Errorf("error getting last insert id: %w", err)
+	p.CatalogReady = strings.TrimSpace(p.ProductName) != "" && p.UnitName != nil && strings.TrimSpace(*p.UnitName) != "" && p.UnitPriceRp != nil && *p.UnitPriceRp >= 0 && p.MinStockQty >= 0 && p.CategoryID != nil && p.SupplierID != nil && categoryActive && supplierActive
+	p.InventoryReady = p.PhysicalQty != nil && p.ReservedQty != nil
+	if p.InventoryReady {
+		available := *p.PhysicalQty - *p.ReservedQty
+		p.AvailableQty = &available
+		low := available <= p.MinStockQty
+		p.IsLowStock = &low
 	}
-	return id, nil
-}
-
-func (r *ProductRepository) GetAllProducts(ctx context.Context) ([]models.Product, error) {
-	rows, err := r.DB.QueryContext(ctx, `
-		SELECT
-			ProductID,
-			ProductName,
-			SupplierID,
-			CategoryID,
-			QuantityPerUnit,
-			UnitPrice,
-			UnitsInStock,
-			UnitsOnOrder,
-			ReorderLevel,
-			Discontinued
-		FROM Products
-	`)
-	if err != nil {
-		log.Error().Err(err).Msg("failed to query products")
-		return nil, fmt.Errorf("error fetching products: %w", err)
-	}
-	defer rows.Close()
-
-	var list []models.Product
-	for rows.Next() {
-		var (
-			p                 models.Product
-			supplierID        sql.NullInt64
-			categoryID        sql.NullInt64
-			quantityPerUnitNS sql.NullString
-		)
-		if err := rows.Scan(
-			&p.ProductID,
-			&p.ProductName,
-			&supplierID,
-			&categoryID,
-			&quantityPerUnitNS,
-			&p.UnitPrice,
-			&p.UnitsInStock,
-			&p.UnitsOnOrder,
-			&p.ReorderLevel,
-			&p.Discontinued,
-		); err != nil {
-			log.Error().Err(err).Msg("failed to scan product")
-			return nil, fmt.Errorf("error scanning product: %w", err)
-		}
-		p.SupplierID = ptrInt64OrNil(supplierID)
-		p.CategoryID = ptrInt64OrNil(categoryID)
-		p.QuantityPerUnit = ptrStringOrNil(quantityPerUnitNS)
-
-		list = append(list, p)
-	}
-	if err := rows.Err(); err != nil {
-		log.Error().Err(err).Msg("rows error on products")
-		return nil, fmt.Errorf("rows error: %w", err)
-	}
-	return list, nil
-}
-
-func (r *ProductRepository) GetProductByID(ctx context.Context, id int) (models.Product, error) {
-	var (
-		p                 models.Product
-		supplierID        sql.NullInt64
-		categoryID        sql.NullInt64
-		quantityPerUnitNS sql.NullString
-	)
-	err := r.DB.QueryRowContext(ctx, `
-		SELECT
-			ProductID,
-			ProductName,
-			SupplierID,
-			CategoryID,
-			QuantityPerUnit,
-			UnitPrice,
-			UnitsInStock,
-			UnitsOnOrder,
-			ReorderLevel,
-			Discontinued
-		FROM Products
-		WHERE ProductID = ?
-	`, id).Scan(
-		&p.ProductID,
-		&p.ProductName,
-		&supplierID,
-		&categoryID,
-		&quantityPerUnitNS,
-		&p.UnitPrice,
-		&p.UnitsInStock,
-		&p.UnitsOnOrder,
-		&p.ReorderLevel,
-		&p.Discontinued,
-	)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return models.Product{}, fmt.Errorf("product with ID %d not found", id)
-		}
-		log.Error().Err(err).Int("product_id", id).Msg("failed to query product by id")
-		return models.Product{}, fmt.Errorf("error fetching product by id: %w", err)
-	}
-
-	p.SupplierID = ptrInt64OrNil(supplierID)
-	p.CategoryID = ptrInt64OrNil(categoryID)
-	p.QuantityPerUnit = ptrStringOrNil(quantityPerUnitNS)
 	return p, nil
 }
-
-func (r *ProductRepository) UpdateProduct(ctx context.Context, p *models.Product) error {
-	_, err := r.DB.ExecContext(ctx, `
-		UPDATE Products SET
-			ProductName = ?,
-			SupplierID = ?,
-			CategoryID = ?,
-			QuantityPerUnit = ?,
-			UnitPrice = ?,
-			UnitsInStock = ?,
-			UnitsOnOrder = ?,
-			ReorderLevel = ?,
-			Discontinued = ?
-		WHERE ProductID = ?
-	`,
-		p.ProductName,
-		p.SupplierID,      // *int, boleh nil
-		p.CategoryID,      // *int
-		p.QuantityPerUnit, // *string
-		p.UnitPrice,
-		p.UnitsInStock,
-		p.UnitsOnOrder,
-		p.ReorderLevel,
-		p.Discontinued,
-		p.ProductID,
-	)
+func (r *ProductRepository) GetAllProducts(ctx context.Context, f CatalogFilter) ([]models.Product, error) {
+	rows, err := r.DB.QueryContext(ctx, productSelect+` WHERE (?1=0 OR `+productActive+`) AND (?2 IS NULL OR (`+productActive+`)=?2) AND (?3='' OR instr(lower(p.ProductName),lower(?3))>0) AND (?4=0 OR p.CategoryID=?4) AND (?5 IS NULL OR (b.PhysicalQty-b.ReservedQty<=COALESCE(p.ReorderLevel,0))=?5) ORDER BY p.ProductID LIMIT ?6 OFFSET ?7`, access.SalesScope(ctx), f.Active, f.Search, f.CategoryID, f.LowStock, f.Limit, f.Offset)
 	if err != nil {
-		log.Error().Err(err).Int("product_id", p.ProductID).Msg("error updating product")
-		return fmt.Errorf("error updating product: %w", err)
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]models.Product, 0)
+	for rows.Next() {
+		p, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, p)
+	}
+	return result, rows.Err()
+}
+func (r *ProductRepository) GetProductByID(ctx context.Context, id int64) (models.Product, error) {
+	return scanProduct(r.DB.QueryRowContext(ctx, productSelect+` WHERE p.ProductID=? AND (?=0 OR `+productActive+`)`, id, access.SalesScope(ctx)))
+}
+
+func normalizeProduct(input models.ProductInput) (models.ProductInput, error) {
+	input.ProductName = strings.TrimSpace(input.ProductName)
+	input.UnitName = strings.TrimSpace(input.UnitName)
+	if !utf8.ValidString(input.ProductName) || utf8.RuneCountInString(input.ProductName) < 1 || utf8.RuneCountInString(input.ProductName) > 200 || !utf8.ValidString(input.UnitName) || utf8.RuneCountInString(input.UnitName) < 1 || utf8.RuneCountInString(input.UnitName) > 50 || input.CategoryID <= 0 || input.SupplierID <= 0 || input.UnitPriceRp < 0 || input.MinStockQty < 0 {
+		return input, ErrInvalidProduct
+	}
+	return input, nil
+}
+func validateProductRelations(ctx context.Context, conn *sql.Conn, categoryID, supplierID int64) error {
+	var valid bool
+	err := conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM Categories WHERE CategoryID=? AND IsActive=1) AND EXISTS(SELECT 1 FROM Suppliers WHERE SupplierID=? AND IsActive=1)`, categoryID, supplierID).Scan(&valid)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		return ErrInvalidProduct
 	}
 	return nil
 }
-
-func (r *ProductRepository) DeleteProduct(ctx context.Context, id int) error {
-	result, err := r.DB.ExecContext(ctx, `DELETE FROM Products WHERE ProductID = ?`, id)
+func (r *ProductRepository) CreateProduct(ctx context.Context, input models.ProductInput) (models.Product, error) {
+	var result models.Product
+	input, err := normalizeProduct(input)
 	if err != nil {
-		log.Error().Err(err).Int("product_id", id).Msg("error deleting product")
-		return fmt.Errorf("error deleting product: %w", err)
+		return result, err
 	}
-	aff, err := result.RowsAffected()
-	if err != nil {
-		log.Error().Err(err).Int("product_id", id).Msg("error fetching rows affected for product delete")
-		return fmt.Errorf("error fetching rows affected: %w", err)
-	}
-	if aff == 0 {
-		log.Warn().Int("product_id", id).Msg("no product found to delete")
-		return fmt.Errorf("no product found with ID %d", id)
-	}
-	log.Info().Int("product_id", id).Msg("product deleted")
-	return nil
-}
-
-// --- Lookup relasi: supplier & category ---
-
-func (r *ProductRepository) GetSupplierByProductID(ctx context.Context, productID int) (models.ProductSupplier, error) {
-	var out models.ProductSupplier
-	err := r.DB.QueryRowContext(ctx, `
-		SELECT s.SupplierID, s.CompanyName
-		FROM Products p
-		JOIN Suppliers s ON s.SupplierID = p.SupplierID
-		WHERE p.ProductID = ?
-	`, productID).Scan(&out.SupplierID, &out.CompanyName)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return models.ProductSupplier{}, fmt.Errorf("supplier for product %d not found", productID)
+	err = writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+		if access.FromContext(ctx).Role != "admin" {
+			return ErrForbidden
 		}
-		log.Error().Err(err).Int("product_id", productID).Msg("failed to query supplier by product id")
-		return models.ProductSupplier{}, fmt.Errorf("error fetching supplier for product: %w", err)
-	}
-	return out, nil
-}
-
-func (r *ProductRepository) GetCategoryByProductID(ctx context.Context, productID int) (models.ProductCategory, error) {
-	var out models.ProductCategory
-	err := r.DB.QueryRowContext(ctx, `
-		SELECT c.CategoryID, c.CategoryName
-		FROM Products p
-		JOIN Categories c ON c.CategoryID = p.CategoryID
-		WHERE p.ProductID = ?
-	`, productID).Scan(&out.CategoryID, &out.CategoryName)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return models.ProductCategory{}, fmt.Errorf("category for product %d not found", productID)
+		if err := validateProductRelations(ctx, conn, input.CategoryID, input.SupplierID); err != nil {
+			return err
 		}
-		log.Error().Err(err).Int("product_id", productID).Msg("failed to query category by product id")
-		return models.ProductCategory{}, fmt.Errorf("error fetching category for product: %w", err)
-	}
-	return out, nil
+		active := true
+		if input.IsActive != nil {
+			active = *input.IsActive
+		}
+		discontinued := "0"
+		if !active {
+			discontinued = "1"
+		}
+		// UnitPrice/QuantityPerUnit legacy tidak disalin dari nilai rupiah/satuan MVP.
+		res, err := conn.ExecContext(ctx, `INSERT INTO Products(ProductName,SupplierID,CategoryID,UnitName,UnitPriceRp,ReorderLevel,Discontinued,UnitsInStock,UnitsOnOrder)VALUES(?,?,?,?,?,?,?,0,0)`, input.ProductName, input.SupplierID, input.CategoryID, input.UnitName, input.UnitPriceRp, input.MinStockQty, discontinued)
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		if _, err = conn.ExecContext(ctx, `INSERT INTO InventoryBalances(ProductID,PhysicalQty,ReservedQty)VALUES(?,0,0)`, id); err != nil {
+			return err
+		}
+		result, err = scanProduct(conn.QueryRowContext(ctx, productSelect+` WHERE p.ProductID=?`, id))
+		if err != nil {
+			return err
+		}
+		return businessAudit(ctx, conn, "product.created", "product", strconv.FormatInt(id, 10), nil, result)
+	})
+	return result, err
 }
-
-// --- Helpers untuk konversi sql.Null* ke pointer ---
-
-func ptrInt64OrNil(n sql.NullInt64) *int {
-	if !n.Valid {
-		return nil
+func (r *ProductRepository) UpdateProduct(ctx context.Context, id int64, input models.ProductInput) (models.Product, error) {
+	var result models.Product
+	input, err := normalizeProduct(input)
+	if err != nil {
+		return result, err
 	}
-	v := int(n.Int64)
-	return &v
+	err = writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+		if access.FromContext(ctx).Role != "admin" {
+			return ErrForbidden
+		}
+		before, err := scanProduct(conn.QueryRowContext(ctx, productSelect+` WHERE p.ProductID=?`, id))
+		if err != nil {
+			return err
+		}
+		if err = validateProductRelations(ctx, conn, input.CategoryID, input.SupplierID); err != nil {
+			return err
+		}
+		active := before.IsActive
+		if input.IsActive != nil {
+			active = *input.IsActive
+		}
+		discontinued := "0"
+		if !active {
+			discontinued = "1"
+		}
+		_, err = conn.ExecContext(ctx, `UPDATE Products SET ProductName=?,SupplierID=?,CategoryID=?,UnitName=?,UnitPriceRp=?,ReorderLevel=?,Discontinued=? WHERE ProductID=?`, input.ProductName, input.SupplierID, input.CategoryID, input.UnitName, input.UnitPriceRp, input.MinStockQty, discontinued, id)
+		if err != nil {
+			return err
+		}
+		result, err = scanProduct(conn.QueryRowContext(ctx, productSelect+` WHERE p.ProductID=?`, id))
+		if err != nil {
+			return err
+		}
+		return businessAudit(ctx, conn, "product.updated", "product", strconv.FormatInt(id, 10), before, result)
+	})
+	return result, err
 }
-
-func ptrStringOrNil(s sql.NullString) *string {
-	if !s.Valid {
-		return nil
-	}
-	v := s.String
-	return &v
+func (r *ProductRepository) SetActive(ctx context.Context, id int64, active bool) (models.Product, error) {
+	var result models.Product
+	err := writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+		if access.FromContext(ctx).Role != "admin" {
+			return ErrForbidden
+		}
+		before, err := scanProduct(conn.QueryRowContext(ctx, productSelect+` WHERE p.ProductID=?`, id))
+		if err != nil {
+			return err
+		}
+		if active && !before.CatalogReady {
+			return ErrProductNotReady
+		}
+		if before.IsActive == active {
+			result = before
+			return nil
+		}
+		value := "0"
+		action := "product.activated"
+		if !active {
+			value = "1"
+			action = "product.deactivated"
+		}
+		if _, err = conn.ExecContext(ctx, `UPDATE Products SET Discontinued=? WHERE ProductID=?`, value, id); err != nil {
+			return err
+		}
+		result, err = scanProduct(conn.QueryRowContext(ctx, productSelect+` WHERE p.ProductID=?`, id))
+		if err != nil {
+			return err
+		}
+		return businessAudit(ctx, conn, action, "product", strconv.FormatInt(id, 10), before, result)
+	})
+	return result, err
+}
+func (r *ProductRepository) DeleteProduct(ctx context.Context, id int64) error {
+	_, err := r.SetActive(ctx, id, false)
+	return err
+}
+func (r *ProductRepository) GetSupplierByProductID(ctx context.Context, id int64) (models.ProductSupplier, error) {
+	var result models.ProductSupplier
+	scope := access.SalesScope(ctx)
+	err := r.DB.QueryRowContext(ctx, `SELECT s.SupplierID,s.CompanyName FROM Products p JOIN Suppliers s ON s.SupplierID=p.SupplierID WHERE p.ProductID=? AND (?=0 OR (`+productActive+` AND s.IsActive=1))`, id, scope).Scan(&result.SupplierID, &result.CompanyName)
+	return result, err
+}
+func (r *ProductRepository) GetCategoryByProductID(ctx context.Context, id int64) (models.ProductCategory, error) {
+	var result models.ProductCategory
+	scope := access.SalesScope(ctx)
+	err := r.DB.QueryRowContext(ctx, `SELECT c.CategoryID,c.CategoryName FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID WHERE p.ProductID=? AND (?=0 OR (`+productActive+` AND c.IsActive=1))`, id, scope).Scan(&result.CategoryID, &result.CategoryName)
+	return result, err
 }
