@@ -7,7 +7,7 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
 - Customer and Employee endpoints (CRUD)
 - JWT-based authentication (middleware)
 - Swagger/OpenAPI documentation (docs/swagger.yaml)
-- Structured logging to [`app.log`](app.log )
+- Structured logging with zerolog
 - Environment-based configuration
 - Graceful shutdown
 - PostgreSQL untuk API dan SQLite sebagai sumber arsip Northwind
@@ -97,7 +97,7 @@ See [`internal/config/config.go`](internal/config/config.go ) for config loading
 
 ## Logging
 
-- Logs are written to [`app.log`](app.log ) using zerolog.
+- Production logs use JSON on stdout. Development also writes to `app.log` when the file is writable.
 - HTTP requests are logged via middleware ([`internal/logging/logger.go`](internal/logging/logger.go )).
 
 ## License
