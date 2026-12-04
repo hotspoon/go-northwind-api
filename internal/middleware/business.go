@@ -41,7 +41,7 @@ func BusinessPolicy(db *sql.DB) gin.HandlerFunc {
 				keys := map[string][2]string{"categories": {"Categories", "CategoryID"}, "suppliers": {"Suppliers", "SupplierID"}, "shippers": {"Shippers", "ShipperID"}}
 				if target, exists := keys[resource]; exists {
 					var found int
-					err := db.QueryRowContext(c.Request.Context(), "SELECT 1 FROM "+target[0]+" WHERE "+target[1]+"=?", c.Param("id")).Scan(&found)
+					err := db.QueryRowContext(c.Request.Context(), "SELECT 1 FROM "+target[0]+" WHERE "+target[1]+"=$1", c.Param("id")).Scan(&found)
 					if errors.Is(err, sql.ErrNoRows) {
 						c.AbortWithStatusJSON(404, gin.H{"error": "not found"})
 						return
@@ -72,11 +72,11 @@ func BusinessPolicy(db *sql.DB) gin.HandlerFunc {
 			var query string
 			switch resource {
 			case "categories":
-				query = `SELECT 1 FROM Categories WHERE CategoryID=? AND IsActive=1`
+				query = `SELECT 1 FROM Categories WHERE CategoryID=$1 AND IsActive=1`
 			case "suppliers":
-				query = `SELECT 1 FROM Suppliers WHERE SupplierID=? AND IsActive=1`
+				query = `SELECT 1 FROM Suppliers WHERE SupplierID=$1 AND IsActive=1`
 			case "shippers":
-				query = `SELECT 1 FROM Shippers WHERE ShipperID=? AND IsActive=1`
+				query = `SELECT 1 FROM Shippers WHERE ShipperID=$1 AND IsActive=1`
 			}
 			if query != "" {
 				var found int

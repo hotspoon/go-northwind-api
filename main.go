@@ -9,10 +9,10 @@ package main
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -20,6 +20,7 @@ import (
 
 	"northwind-api/internal/config"
 	"northwind-api/internal/logging"
+	"northwind-api/internal/postgres"
 	"northwind-api/internal/routes"
 	"northwind-api/internal/server"
 
@@ -31,29 +32,32 @@ import (
 func main() {
 	// 1) Load env
 	if err := godotenv.Load(); err != nil {
-		log.Warn().Err(err).Msg(".env not found; falling back to environment")
+		log.Warn().Msg(".env tidak dapat dimuat, menggunakan environment proses")
 	}
 
 	// 2) Config & dependencies
-	cfg := config.LoadConfig() // pastikan struct ini punya Env, APIVer, Port, DBPath
-	dbPath, err := filepath.Abs(cfg.DBPath)
+	cfg := config.LoadConfig()
+	connectCtx, cancelConnect := context.WithTimeout(context.Background(), 20*time.Second)
+	db, err := postgres.Open(connectCtx, cfg.DatabaseURL)
+	cancelConnect()
 	if err != nil {
-		log.Fatal().Err(err).Msg("gagal menentukan path database")
+		log.Fatal().Err(err).Msg("database belum siap")
 	}
-	cfg.DBPath = dbPath
-	db := config.SetupDB(cfg.DBPath)
 	defer func() {
 		if err := db.Close(); err != nil {
 			log.Error().Err(err).Msg("closing DB")
 		}
 	}()
 	checkCtx, cancelCheck := context.WithTimeout(context.Background(), 10*time.Second)
-	err = config.ValidateSchema(checkCtx, db)
+	err = postgres.Validate(checkCtx, db)
+	if err == nil {
+		err = config.ValidateSchema(checkCtx, db)
+	}
 	cancelCheck()
 	if err != nil {
-		log.Fatal().Err(err).Str("db_path", cfg.DBPath).Msg("database belum siap; periksa DB_PATH dan jalankan runner migrasi pada database development yang sama")
+		log.Fatal().Msg("skema PostgreSQL belum siap; periksa DB_PATH_NEON dan versi migrasi")
 	}
-	log.Info().Str("db_path", cfg.DBPath).Msg("skema database siap")
+	log.Info().Msg("skema PostgreSQL siap")
 
 	logFile, err := logging.InitLogger("app.log")
 	if err != nil {
@@ -82,7 +86,7 @@ func main() {
 	})
 
 	// 4) HTTP server
-	addr := ":" + cfg.Port
+	addr := net.JoinHostPort(os.Getenv("BIND_HOST"), cfg.Port)
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      engine,

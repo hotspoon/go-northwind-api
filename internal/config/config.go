@@ -9,7 +9,7 @@ import (
 type AppConfig struct {
 	JWTSecret   string
 	Port        string
-	DBPath      string
+	DatabaseURL string
 	Environment string // diganti dari "Env"
 	APIVersion  string // diganti dari "APIVer"
 }
@@ -19,7 +19,7 @@ func LoadConfig() *AppConfig {
 	cfg := &AppConfig{
 		JWTSecret:   os.Getenv("JWT_SECRET"),
 		Port:        os.Getenv("PORT"),
-		DBPath:      os.Getenv("DB_PATH"),
+		DatabaseURL: os.Getenv("DB_PATH_NEON"),
 		Environment: os.Getenv("GO_ENV"),
 		APIVersion:  os.Getenv("API_VERSION"),
 	}
@@ -30,9 +30,6 @@ func LoadConfig() *AppConfig {
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"
-	}
-	if cfg.DBPath == "" {
-		cfg.DBPath = "northwind.db"
 	}
 	if cfg.Environment == "" {
 		cfg.Environment = "development"

@@ -109,7 +109,8 @@ func TestSalesOrderTransitionRollbackAndInactive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_confirm BEFORE INSERT ON AuditLogs WHEN NEW.Action='sales_order.confirm' BEGIN SELECT RAISE(ABORT,'audit failed'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_confirm() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit failed'; END; $$;
+ CREATE TRIGGER fail_confirm BEFORE INSERT ON AuditLogs FOR EACH ROW WHEN (NEW.Action='sales_order.confirm') EXECUTE FUNCTION fail_confirm()`); err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, draftRequest(r, "admin", "POST", path+"/confirm", "confirm", "{}"), 500)
@@ -123,7 +124,7 @@ func TestSalesOrderTransitionRollbackAndInactive(t *testing.T) {
 	if states != 2 || events != 0 || mutations != 0 || keys != 0 {
 		t.Fatal("transaksi gagal meninggalkan data")
 	}
-	if _, err := r.db.Exec("DROP TRIGGER fail_confirm"); err != nil {
+	if _, err := r.db.Exec("DROP TRIGGER fail_confirm ON AuditLogs"); err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, draftRequest(r, "admin", "POST", path+"/confirm", "confirm", "{}"), 200)

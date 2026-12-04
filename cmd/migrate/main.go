@@ -11,18 +11,35 @@ import (
 	"time"
 
 	"northwind-api/internal/migrations"
+	"northwind-api/internal/postgres"
 
+	"github.com/joho/godotenv"
 	_ "modernc.org/sqlite"
 )
 
-const defaultDevDBPath = "tmp/dev-migrations.db"
-
 func main() {
-	dbPath := flag.String("db", defaultDevDBPath, "path database SQLite untuk migrasi")
+	dbPath := flag.String("db", "", "path SQLite arsip untuk runner versi lama")
+	targetEnv := flag.String("target-env", "DB_PATH_NEON", "nama variabel URL PostgreSQL")
 	migrationsDir := flag.String("dir", "migrations", "direktori file migrasi SQL")
 	allowNorthwind := flag.Bool("allow-northwind", false, "izinkan menjalankan migrasi ke northwind.db")
 	timeout := flag.Duration("timeout", 30*time.Second, "batas waktu eksekusi")
 	flag.Parse()
+
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+	defer cancel()
+	if *dbPath == "" {
+		_ = godotenv.Load()
+		db, err := postgres.Open(ctx, os.Getenv(*targetEnv))
+		if err != nil {
+			fail(err.Error())
+		}
+		defer db.Close()
+		if err := postgres.Migrate(ctx, db); err != nil {
+			fail(fmt.Sprintf("migrasi PostgreSQL gagal (%T): periksa target dan versi skema", err))
+		}
+		fmt.Println("Migrasi skema PostgreSQL selesai")
+		return
+	}
 
 	if !*allowNorthwind && isNorthwindDB(*dbPath) {
 		fail("refuse menjalankan migrasi ke northwind.db tanpa -allow-northwind")
@@ -31,9 +48,6 @@ func main() {
 	if err := ensureParentDirectory(*dbPath); err != nil {
 		fail(fmt.Sprintf("gagal menyiapkan direktori database: %v", err))
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
-	defer cancel()
 
 	db, err := sql.Open("sqlite", *dbPath)
 	if err != nil {

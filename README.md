@@ -10,7 +10,7 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
 - Structured logging to [`app.log`](app.log )
 - Environment-based configuration
 - Graceful shutdown
-- SQLite database ([`northwind.db`](northwind.db ))
+- PostgreSQL untuk API dan SQLite sebagai sumber arsip Northwind
 
 ## Project Structure
 
@@ -29,7 +29,6 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
 │   ├── server/         # Gin engine setup
 │   └── utils/          # Utilities (e.g., JWT)
 ├── docs/               # Swagger docs
-├── northwind.db        # SQLite database
 ├── .env                # Environment variables
 ├── .air.toml           # Live reload config
 └── tmp/                # Build artifacts
@@ -39,9 +38,9 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
 
 ### Prerequisites
 
-- Go 1.18+
+- Go 1.25+
 - [swag](https://github.com/swaggo/swag) (for Swagger docs)
-- SQLite3
+- PostgreSQL
 
 ### Setup
 
@@ -62,28 +61,14 @@ A RESTful API for the classic Northwind database, built with Go and [Gin](https:
    go mod tidy
    ```
 
-4. **Siapkan database development dan gunakan path yang sama untuk migrasi dan API:**
-   ```powershell
-   New-Item -ItemType Directory -Force ./tmp | Out-Null
-   if (-not (Test-Path ./tmp/dev-migrations.db)) {
-       Copy-Item -LiteralPath ./northwind.db -Destination ./tmp/dev-migrations.db
-   }
-   $env:DB_PATH = (Resolve-Path ./tmp/dev-migrations.db).Path
-   go run ./cmd/migrate -db $env:DB_PATH -dir ./migrations
-   ```
-
-   Hentikan API sebelum menyalin atau memigrasi database development.
-   Simpan `DB_PATH=./tmp/dev-migrations.db` pada `.env` agar server yang
-   dijalankan dari terminal lain menggunakan database development yang sama.
-   Jangan menimpa database development yang sudah ada. Runner menolak
-   `northwind.db` secara default. Server memeriksa skema saat startup dan
-   berhenti dengan pesan DB_PATH jika tabel/kolom migrasi belum siap.
-   Membuat akun admin pertama dilakukan sesudah migrasi, melalui
-   `cmd/bootstrap-admin -db` dengan path database yang sama.
+4. **Siapkan PostgreSQL development.** Isi `DB_PATH_NEON` pada environment API.
+   Untuk menyalin data SQLite, ikuti [panduan migrasi Neon](docs/MIGRASI_NEON.md).
+   Untuk memulai dengan skema kosong, jalankan `go run ./cmd/migrate` lalu
+   `go run ./cmd/bootstrap-admin` dengan kredensial bootstrap melalui environment.
 
 5. **Generate Swagger docs:**
    ```sh
-   swag init -g main.go -o ./docs
+   swag init -g main.go -o ./docs --exclude ./tmp
    ```
 
 6. **Run the server:**
@@ -105,7 +90,8 @@ See [`internal/config/config.go`](internal/config/config.go ) for config loading
 
 - `JWT_SECRET` (required)
 - `PORT` (default: 8080)
-- `DB_PATH` (default: northwind.db)
+- `DB_PATH_NEON` (wajib, URL PostgreSQL)
+- `BIND_HOST` (opsional, gunakan `127.0.0.1` untuk menjalankan API di localhost)
 - `GO_ENV` (default: development)
 - `API_VERSION` (default: v1)
 

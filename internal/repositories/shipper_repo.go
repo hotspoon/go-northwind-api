@@ -19,7 +19,7 @@ func (r *ShipperRepository) GetAllShippers(ctx context.Context) ([]models.Shippe
 		SELECT
 			ShipperID, CompanyName, Phone, IsActive
 		FROM Shippers
- WHERE (? = 0 OR IsActive=1)
+ WHERE ($1 = 0 OR IsActive=1)
 	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("failed to query shippers")
@@ -49,7 +49,7 @@ func (r *ShipperRepository) GetShipperByID(ctx context.Context, id int) (models.
 		SELECT
 			ShipperID, CompanyName, Phone, IsActive
 		FROM Shippers
-		WHERE ShipperID = ? AND (?=0 OR IsActive=1)
+		WHERE ShipperID = $1 AND ($2=0 OR IsActive=1)
 	`, id, access.SalesScope(ctx)).Scan(&shipper.ShipperID, &shipper.CompanyName, &shipper.Phone, &shipper.IsActive)
 	if err != nil {
 		if err == sql.ErrNoRows {

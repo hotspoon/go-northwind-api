@@ -45,7 +45,7 @@ func (r *RegionRepository) GetRegionsByID(ctx context.Context, id int) (*models.
 	err := r.DB.QueryRowContext(ctx, `
 		SELECT RegionID, RegionDescription
 		FROM Regions
-		WHERE RegionID = ?`, id).Scan(&region.RegionID, &region.RegionDescription)
+		WHERE RegionID = $1`, id).Scan(&region.RegionID, &region.RegionDescription)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("region with ID %d not found", id)
@@ -66,7 +66,7 @@ func (r *RegionRepository) GetEmployeesByTerritoryID(ctx context.Context, id str
 		       e.Notes, e.ReportsTo, e.PhotoPath
 		FROM Employees e
 		JOIN EmployeeTerritories et ON e.EmployeeID = et.EmployeeID
-		WHERE et.TerritoryID = ?`, id)
+		WHERE et.TerritoryID = $1`, id)
 	if err != nil {
 		log.Error().Err(err).Msg("error querying employees by territory ID")
 		return nil, fmt.Errorf("error querying employees by territory ID: %w", err)

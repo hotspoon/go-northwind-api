@@ -20,7 +20,7 @@ func scanCustomer(row customerScanner) (models.Customer, error) {
 	return c, err
 }
 func (r *CustomerRepository) GetAllCustomers(ctx context.Context, f CatalogFilter) ([]models.Customer, error) {
-	rows, err := r.DB.QueryContext(ctx, `SELECT `+customerColumns+` FROM Customers WHERE (?1=0 OR IsActive=1) AND (?2 IS NULL OR IsActive=?2) AND (?3='' OR instr(lower(CustomerID),lower(?3))>0 OR instr(lower(CompanyName),lower(?3))>0 OR instr(lower(ContactName),lower(?3))>0) ORDER BY CustomerID LIMIT ?4 OFFSET ?5`, access.SalesScope(ctx), f.Active, f.Search, f.Limit, f.Offset)
+	rows, err := r.DB.QueryContext(ctx, bindSQL(`SELECT `+customerColumns+` FROM Customers WHERE (?1::bigint=0 OR IsActive=1) AND (?2::boolean IS NULL OR (IsActive=1)=?2) AND (?3='' OR strpos(lower(CustomerID),lower(?3))>0 OR strpos(lower(CompanyName),lower(?3))>0 OR strpos(lower(ContactName),lower(?3))>0) ORDER BY CustomerID LIMIT ?4 OFFSET ?5`), access.SalesScope(ctx), f.Active, f.Search, f.Limit, f.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -36,12 +36,12 @@ func (r *CustomerRepository) GetAllCustomers(ctx context.Context, f CatalogFilte
 	return result, rows.Err()
 }
 func (r *CustomerRepository) GetCustomerByID(ctx context.Context, id string) (models.Customer, error) {
-	return scanCustomer(r.DB.QueryRowContext(ctx, `SELECT `+customerColumns+` FROM Customers WHERE CustomerID=? AND (?=0 OR IsActive=1)`, id, access.SalesScope(ctx)))
+	return scanCustomer(r.DB.QueryRowContext(ctx, bindSQL(`SELECT `+customerColumns+` FROM Customers WHERE CustomerID=? AND (?=0 OR IsActive=1)`), id, access.SalesScope(ctx)))
 }
 func (r *CustomerRepository) CreateCustomer(ctx context.Context, c *models.Customer) (string, error) {
 	c.CustomerID = uuid.NewString()
 	c.IsActive = true
-	err := writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	err := writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		p := access.FromContext(ctx)
 		if p.Role != "admin" && p.Role != "sales" {
 			return ErrForbidden
@@ -53,7 +53,7 @@ func (r *CustomerRepository) CreateCustomer(ctx context.Context, c *models.Custo
 		if err := validateSales(ctx, conn, c.SalesUserID); err != nil {
 			return err
 		}
-		_, err := conn.ExecContext(ctx, `INSERT INTO Customers(CustomerID,CompanyName,ContactName,ContactTitle,Address,City,Region,PostalCode,Country,Phone,Fax,SalesUserID) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, c.CustomerID, c.CompanyName, c.ContactName, c.ContactTitle, c.Address, c.City, c.Region, c.PostalCode, c.Country, c.Phone, c.Fax, c.SalesUserID)
+		_, err := conn.ExecContext(ctx, `INSERT INTO Customers(CustomerID,CompanyName,ContactName,ContactTitle,Address,City,Region,PostalCode,Country,Phone,Fax,SalesUserID) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, c.CustomerID, c.CompanyName, c.ContactName, c.ContactTitle, c.Address, c.City, c.Region, c.PostalCode, c.Country, c.Phone, c.Fax, c.SalesUserID)
 		if err != nil {
 			return err
 		}
@@ -62,8 +62,8 @@ func (r *CustomerRepository) CreateCustomer(ctx context.Context, c *models.Custo
 	return c.CustomerID, err
 }
 func (r *CustomerRepository) UpdateCustomer(ctx context.Context, c *models.Customer) error {
-	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
-		before, err := scanCustomer(conn.QueryRowContext(ctx, `SELECT `+customerColumns+` FROM Customers WHERE CustomerID=?`, c.CustomerID))
+	return writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
+		before, err := scanCustomer(conn.QueryRowContext(ctx, bindSQL(`SELECT `+customerColumns+` FROM Customers WHERE CustomerID=?`), c.CustomerID))
 		if err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func (r *CustomerRepository) UpdateCustomer(ctx context.Context, c *models.Custo
 			return err
 		}
 		c.IsActive = before.IsActive
-		_, err = conn.ExecContext(ctx, `UPDATE Customers SET CompanyName=?,ContactName=?,ContactTitle=?,Address=?,City=?,Region=?,PostalCode=?,Country=?,Phone=?,Fax=?,SalesUserID=? WHERE CustomerID=?`, c.CompanyName, c.ContactName, c.ContactTitle, c.Address, c.City, c.Region, c.PostalCode, c.Country, c.Phone, c.Fax, c.SalesUserID, c.CustomerID)
+		_, err = conn.ExecContext(ctx, `UPDATE Customers SET CompanyName=$1,ContactName=$2,ContactTitle=$3,Address=$4,City=$5,Region=$6,PostalCode=$7,Country=$8,Phone=$9,Fax=$10,SalesUserID=$11 WHERE CustomerID=$12`, c.CompanyName, c.ContactName, c.ContactTitle, c.Address, c.City, c.Region, c.PostalCode, c.Country, c.Phone, c.Fax, c.SalesUserID, c.CustomerID)
 		if err != nil {
 			return err
 		}
@@ -93,18 +93,18 @@ func (r *CustomerRepository) DeleteCustomer(ctx context.Context, id string) erro
 }
 
 func (r *CustomerRepository) SetActive(ctx context.Context, id string, active bool) error {
-	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	return writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		if access.FromContext(ctx).Role != "admin" {
 			return ErrForbidden
 		}
-		before, err := scanCustomer(conn.QueryRowContext(ctx, `SELECT `+customerColumns+` FROM Customers WHERE CustomerID=?`, id))
+		before, err := scanCustomer(conn.QueryRowContext(ctx, bindSQL(`SELECT `+customerColumns+` FROM Customers WHERE CustomerID=?`), id))
 		if err != nil {
 			return err
 		}
 		if before.IsActive == active {
 			return nil
 		}
-		if _, err = conn.ExecContext(ctx, `UPDATE Customers SET IsActive=? WHERE CustomerID=?`, active, id); err != nil {
+		if _, err = conn.ExecContext(ctx, `UPDATE Customers SET IsActive=$1 WHERE CustomerID=$2`, flagValue(active), id); err != nil {
 			return err
 		}
 		after := before

@@ -1,29 +1,23 @@
 package main
 
 import (
-	"database/sql"
+	"context"
 	"flag"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
+	"time"
 
+	"northwind-api/internal/postgres"
+
+	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
-	_ "modernc.org/sqlite"
 )
 
 func main() {
-	dbPath := flag.String("db", "", "Path database dev yang sudah dimigrasi")
+	targetEnv := flag.String("target-env", "DB_PATH_NEON", "nama variabel URL PostgreSQL")
 	flag.Parse()
-
-	if *dbPath == "" || strings.EqualFold(filepath.Base(*dbPath), "northwind.db") {
-		log.Fatal("isi -db dengan path database dev yang sudah dimigrasi")
-	}
-
-	info, err := os.Stat(*dbPath)
-	if err != nil || !info.Mode().IsRegular() {
-		log.Fatal("file database dev tidak ditemukan atau bukan file biasa")
-	}
+	_ = godotenv.Load()
 
 	username := strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_USERNAME"))
 	password := os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")
@@ -40,19 +34,32 @@ func main() {
 		log.Fatal("gagal membuat hash password")
 	}
 
-	db, err := sql.Open("sqlite", *dbPath)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	db, err := postgres.Open(ctx, os.Getenv(*targetEnv))
 	if err != nil {
-		log.Fatal("gagal membuka database: ", err)
+		log.Fatal(err)
 	}
 	defer db.Close()
 
-	result, err := db.Exec(`
+	if err := postgres.Validate(ctx, db); err != nil {
+		log.Fatal(err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		log.Fatal("gagal membuka transaksi admin")
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(86020929)"); err != nil {
+		log.Fatal("gagal mengunci pembuatan admin")
+	}
+	result, err := tx.ExecContext(ctx, `
 		INSERT INTO Users (Username, PasswordHash, Role)
-		SELECT ?, ?, 'admin'
+		SELECT $1, $2, 'admin'
 		WHERE NOT EXISTS (SELECT 1 FROM Users)
 	`, username, string(hash))
 	if err != nil {
-		log.Fatal("gagal membuat admin: ", err)
+		log.Fatal("gagal membuat admin")
 	}
 
 	affected, err := result.RowsAffected()
@@ -61,6 +68,9 @@ func main() {
 	}
 	if affected == 0 {
 		log.Fatal("bootstrap hanya berlaku saat tabel Users masih kosong")
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatal("gagal menyimpan admin")
 	}
 
 	log.Print("admin pertama berhasil dibuat")

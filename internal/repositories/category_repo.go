@@ -25,7 +25,7 @@ func (r *CategoryRepository) GetAllCategories(ctx context.Context) ([]models.Cat
 	rows, err := r.DB.QueryContext(ctx, `
 		SELECT CategoryID, CategoryName, Description, IsActive
 		FROM Categories
- WHERE (? = 0 OR IsActive=1)
+ WHERE ($1 = 0 OR IsActive=1)
 	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching categories")
@@ -54,7 +54,7 @@ func (r *CategoryRepository) GetCategoryByID(ctx context.Context, id int) (model
 	err := r.DB.QueryRowContext(ctx, `
 		SELECT CategoryID, CategoryName, Description, IsActive
 		FROM Categories
-		WHERE CategoryID = ? AND (?=0 OR IsActive=1)
+		WHERE CategoryID = $1 AND ($2=0 OR IsActive=1)
 	`, id, access.SalesScope(ctx)).Scan(&category.CategoryID, &category.CategoryName, &category.Description, &category.IsActive)
 	if err != nil {
 		if err == sql.ErrNoRows {

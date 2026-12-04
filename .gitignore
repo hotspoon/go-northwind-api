@@ -24,3 +24,17 @@ go.work
 # OS generated files
 .DS_Store
 *.log
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases, rollback snapshots, and build artifacts
+/tmp/
+/northwind.db
+/northwind.db-*

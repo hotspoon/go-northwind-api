@@ -8,7 +8,7 @@ import (
 	"northwind-api/internal/access"
 )
 
-func masterWrite(ctx context.Context, db *sql.DB, table, key string, fn func(*sql.Conn) error) error {
+func masterWrite(ctx context.Context, db *sql.DB, table, key string, fn func(*sql.Tx) error) error {
 	switch {
 	case table == "Categories" && key == "CategoryID":
 	case table == "Suppliers" && key == "SupplierID":
@@ -16,7 +16,7 @@ func masterWrite(ctx context.Context, db *sql.DB, table, key string, fn func(*sq
 	default:
 		return ErrForbidden
 	}
-	return writeBusiness(ctx, db, func(conn *sql.Conn) error {
+	return writeBusiness(ctx, db, func(conn *sql.Tx) error {
 		if access.FromContext(ctx).Role != "admin" {
 			return ErrForbidden
 		}
@@ -24,8 +24,8 @@ func masterWrite(ctx context.Context, db *sql.DB, table, key string, fn func(*sq
 	})
 }
 
-func masterSnapshot(ctx context.Context, conn *sql.Conn, table, key string, id int64) (map[string]any, error) {
-	rows, err := conn.QueryContext(ctx, "SELECT * FROM "+table+" WHERE "+key+"=?", id)
+func masterSnapshot(ctx context.Context, conn *sql.Tx, table, key string, id int64) (map[string]any, error) {
+	rows, err := conn.QueryContext(ctx, bindSQL("SELECT * FROM "+table+" WHERE "+key+"=?"), id)
 	if err != nil {
 		return nil, err
 	}
@@ -57,13 +57,8 @@ func masterSnapshot(ctx context.Context, conn *sql.Conn, table, key string, id i
 
 func createMaster(ctx context.Context, db *sql.DB, table, key, query string, args ...any) (int64, error) {
 	var id int64
-	err := masterWrite(ctx, db, table, key, func(conn *sql.Conn) error {
-		result, err := conn.ExecContext(ctx, query, args...)
-		if err != nil {
-			return err
-		}
-		id, err = result.LastInsertId()
-		if err != nil {
+	err := masterWrite(ctx, db, table, key, func(conn *sql.Tx) error {
+		if err := conn.QueryRowContext(ctx, bindSQL(query)+" RETURNING "+key, args...).Scan(&id); err != nil {
 			return err
 		}
 		after, err := masterSnapshot(ctx, conn, table, key, id)
@@ -76,12 +71,12 @@ func createMaster(ctx context.Context, db *sql.DB, table, key, query string, arg
 }
 
 func updateMaster(ctx context.Context, db *sql.DB, table, key string, id int64, query string, args ...any) error {
-	return masterWrite(ctx, db, table, key, func(conn *sql.Conn) error {
+	return masterWrite(ctx, db, table, key, func(conn *sql.Tx) error {
 		before, err := masterSnapshot(ctx, conn, table, key, id)
 		if err != nil {
 			return err
 		}
-		if _, err := conn.ExecContext(ctx, query, args...); err != nil {
+		if _, err := conn.ExecContext(ctx, bindSQL(query), args...); err != nil {
 			return err
 		}
 		after, err := masterSnapshot(ctx, conn, table, key, id)
@@ -93,15 +88,15 @@ func updateMaster(ctx context.Context, db *sql.DB, table, key string, id int64, 
 }
 
 func setMasterActive(ctx context.Context, db *sql.DB, table, key string, id int64, active bool) error {
-	return masterWrite(ctx, db, table, key, func(conn *sql.Conn) error {
+	return masterWrite(ctx, db, table, key, func(conn *sql.Tx) error {
 		var previous bool
-		if err := conn.QueryRowContext(ctx, "SELECT IsActive FROM "+table+" WHERE "+key+"=?", id).Scan(&previous); err != nil {
+		if err := conn.QueryRowContext(ctx, bindSQL("SELECT IsActive FROM "+table+" WHERE "+key+"=?"), id).Scan(&previous); err != nil {
 			return err
 		}
 		if previous == active {
 			return nil
 		}
-		if _, err := conn.ExecContext(ctx, "UPDATE "+table+" SET IsActive=? WHERE "+key+"=?", active, id); err != nil {
+		if _, err := conn.ExecContext(ctx, bindSQL("UPDATE "+table+" SET IsActive=? WHERE "+key+"=?"), flagValue(active), id); err != nil {
 			return err
 		}
 		action := "master.deactivated"

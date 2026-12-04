@@ -38,7 +38,7 @@ func (r *UserRepository) FindForLogin(ctx context.Context, username string) (Log
 		SELECT UserID, PasswordHash,
 		       (IsActive = 1 AND DisabledAt IS NULL)
 		FROM Users
-		WHERE Username = ?
+		WHERE lower(Username COLLATE "C") = lower($1 COLLATE "C")
 	`, username).Scan(&user.ID, &user.PasswordHash, &user.Active)
 
 	return user, err
@@ -51,7 +51,7 @@ func (r *UserRepository) FindProfileByID(ctx context.Context, userID int64) (Use
 		SELECT UserID, Username, Role,
 		       (IsActive = 1 AND DisabledAt IS NULL)
 		FROM Users
-		WHERE UserID = ?
+		WHERE UserID = $1
 	`, userID).Scan(&user.ID, &user.Username, &user.Role, &user.Active)
 
 	return user, err
@@ -69,8 +69,8 @@ func (r *UserRepository) CreateSession(
 	result, err := r.DB.ExecContext(ctx, `
 		INSERT INTO UserSessions (
 			SessionID, UserID, RefreshTokenHash, ExpiresAt, UserAgent, IPAddress
-		) SELECT ?, ?, ?, ?, ?, ?
-		WHERE EXISTS (SELECT 1 FROM Users WHERE UserID = ? AND IsActive = 1 AND DisabledAt IS NULL)
+		) SELECT $1, $2, $3, $4, $5, $6
+		WHERE EXISTS (SELECT 1 FROM Users WHERE UserID = $7 AND IsActive = 1 AND DisabledAt IS NULL)
 	`, sessionID, userID, refreshTokenHash, expiresAt.UTC().Format(time.RFC3339Nano), userAgent, ipAddress, userID)
 	if err != nil {
 		return err
@@ -97,9 +97,9 @@ func (r *UserRepository) FindSessionForRefresh(
 		       (u.IsActive = 1 AND u.DisabledAt IS NULL)
 		FROM UserSessions s
 		JOIN Users u ON u.UserID = s.UserID
-		WHERE s.RefreshTokenHash = ?
+		WHERE s.RefreshTokenHash = $1
 		  AND s.RevokedAt IS NULL
-		  AND julianday(s.ExpiresAt) > julianday(?)
+		  AND s.ExpiresAt::timestamptz > $2::timestamptz
 	`, refreshTokenHash, now.UTC().Format(time.RFC3339Nano)).
 		Scan(&session.SessionID, &session.UserID, &session.Username, &session.Role, &session.Active)
 
@@ -117,14 +117,14 @@ func (r *UserRepository) RotateSessionRefreshToken(
 ) error {
 	result, err := r.DB.ExecContext(ctx, `
 		UPDATE UserSessions
-		SET RefreshTokenHash = ?,
-		    ExpiresAt = ?,
-		    UserAgent = ?,
-		    IPAddress = ?
-		WHERE SessionID = ?
-		  AND RefreshTokenHash = ?
+		SET RefreshTokenHash = $1,
+		    ExpiresAt = $2,
+		    UserAgent = $3,
+		    IPAddress = $4
+		WHERE SessionID = $5
+		  AND RefreshTokenHash = $6
 		  AND RevokedAt IS NULL
-		  AND julianday(ExpiresAt) > julianday('now')
+		  AND ExpiresAt::timestamptz > clock_timestamp()
 		  AND EXISTS (SELECT 1 FROM Users u WHERE u.UserID = UserSessions.UserID AND u.IsActive = 1 AND u.DisabledAt IS NULL)
 	`, newRefreshTokenHash, expiresAt.UTC().Format(time.RFC3339Nano), userAgent, ipAddress, sessionID, oldRefreshTokenHash)
 	if err != nil {
@@ -149,9 +149,9 @@ func (r *UserRepository) RevokeSessionByRefreshTokenHash(
 ) error {
 	_, err := r.DB.ExecContext(ctx, `
 		UPDATE UserSessions
-		SET RevokedAt = ?,
-		    RevokedReason = ?
-		WHERE RefreshTokenHash = ?
+		SET RevokedAt = $1,
+		    RevokedReason = $2
+		WHERE RefreshTokenHash = $3
 		  AND RevokedAt IS NULL
 	`, time.Now().UTC().Format(time.RFC3339Nano), reason, refreshTokenHash)
 	return err

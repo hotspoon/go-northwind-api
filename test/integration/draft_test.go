@@ -64,18 +64,20 @@ func TestDraftCreate(t *testing.T) {
 	} {
 		post("admin", "key", bad, 400)
 	}
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_draft_item BEFORE INSERT ON SalesOrderItems WHEN NEW.ProductID=3 BEGIN SELECT RAISE(ABORT,'item failed'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_draft_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'item failed'; END; $$;
+ CREATE TRIGGER fail_draft_item BEFORE INSERT ON SalesOrderItems FOR EACH ROW WHEN (NEW.ProductID=3) EXECUTE FUNCTION fail_draft_item()`); err != nil {
 		t.Fatal(err)
 	}
 	post("admin", "key", privileged, 500)
-	if _, err := r.db.Exec("DROP TRIGGER fail_draft_item"); err != nil {
+	if _, err := r.db.Exec("DROP TRIGGER fail_draft_item ON SalesOrderItems"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_draft_audit BEFORE INSERT ON AuditLogs WHEN NEW.Action='sales_order.created' BEGIN SELECT RAISE(ABORT,'audit failed'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_draft_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit failed'; END; $$;
+ CREATE TRIGGER fail_draft_audit BEFORE INSERT ON AuditLogs FOR EACH ROW WHEN (NEW.Action='sales_order.created') EXECUTE FUNCTION fail_draft_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	post("admin", "key", privileged, 500)
-	if _, err := r.db.Exec("DROP TRIGGER fail_draft_audit"); err != nil {
+	if _, err := r.db.Exec("DROP TRIGGER fail_draft_audit ON AuditLogs"); err != nil {
 		t.Fatal(err)
 	}
 	privileged = strings.Replace(privileged, `"customer_id"`, `"shipping_cost_rp":10,"customer_id"`, 1)
@@ -162,7 +164,8 @@ func TestDraftUpdateVersionAndSnapshots(t *testing.T) {
 	if _, err := r.db.Exec(`UPDATE Products SET UnitPriceRp=999,ProductName='Renamed',UnitName='new' WHERE ProductID=1;
  UPDATE Products SET UnitPriceRp=75 WHERE ProductID=3;
  UPDATE Customers SET CompanyName='Renamed customer' WHERE CustomerID='own';
- CREATE TRIGGER fail_draft_update_audit BEFORE INSERT ON AuditLogs WHEN NEW.Action='sales_order.updated' BEGIN SELECT RAISE(ABORT,'audit failed'); END`); err != nil {
+ CREATE FUNCTION fail_draft_update_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit failed'; END; $$;
+ CREATE TRIGGER fail_draft_update_audit BEFORE INSERT ON AuditLogs FOR EACH ROW WHEN (NEW.Action='sales_order.updated') EXECUTE FUNCTION fail_draft_update_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	updated := strings.Replace(draftPayload, `"quantity":3`, `"quantity":2`, 1)
@@ -178,7 +181,7 @@ func TestDraftUpdateVersionAndSnapshots(t *testing.T) {
 	if got := get(); got.Version != 2 || len(got.Items) != 1 || got.Items[0].Quantity != 3 {
 		t.Fatalf("failed rollback: %+v", got)
 	}
-	if _, err := r.db.Exec("DROP TRIGGER fail_draft_update_audit"); err != nil {
+	if _, err := r.db.Exec("DROP TRIGGER fail_draft_update_audit ON AuditLogs"); err != nil {
 		t.Fatal(err)
 	}
 	out = put("sales1", versioned(2, updated), 200)
@@ -203,7 +206,7 @@ func TestDraftUpdateVersionAndSnapshots(t *testing.T) {
 	if codes != [2]int{200, 409} && codes != [2]int{409, 200} {
 		t.Fatalf("unexpected concurrent status: %v", codes)
 	}
-	if _, err := r.db.Exec("UPDATE SalesOrders SET Status='Confirmed',ConfirmedAt='2026-12-01T00:00:00.000Z' WHERE SalesOrderID=?", created.ID); err != nil {
+	if _, err := r.db.Exec("UPDATE SalesOrders SET Status='Confirmed',ConfirmedAt='2026-12-01T00:00:00.000Z' WHERE SalesOrderID=$1", created.ID); err != nil {
 		t.Fatal(err)
 	}
 	put("admin", versioned(4, updated), 409)

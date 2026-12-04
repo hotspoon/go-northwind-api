@@ -38,7 +38,7 @@ func TestProductCreateIntegerMoneyZeroInventoryAndAudit(t *testing.T) {
 	}
 	var actor int
 	var data string
-	if err := r.db.QueryRow("SELECT ActorUserID,MetadataJSON FROM AuditLogs WHERE Action='product.created' AND ObjectID=?", fmt.Sprint(p.ProductID)).Scan(&actor, &data); err != nil || actor != 1 {
+	if err := r.db.QueryRow("SELECT ActorUserID,MetadataJSON FROM AuditLogs WHERE Action='product.created' AND ObjectID=$1", fmt.Sprint(p.ProductID)).Scan(&actor, &data); err != nil || actor != 1 {
 		t.Fatal("audit actor", err)
 	}
 	var audit struct {
@@ -178,7 +178,8 @@ func TestProductUpdateAndStatusPreserveStockAndHistory(t *testing.T) {
 func TestProductAuditFailureRollsBackCreateUpdateAndStatus(t *testing.T) {
 	r := setupBusiness(t)
 	p := createTestProduct(t, r, 75000)
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_product_audit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT,'forced product audit failure');END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_product_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced product audit failure'; END; $$;
+ CREATE TRIGGER fail_product_audit BEFORE INSERT ON AuditLogs FOR EACH ROW EXECUTE FUNCTION fail_product_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	for _, op := range []struct{ method, path, body string }{{"POST", "/api/v1/products", productPayload(1)}, {"PUT", fmt.Sprintf("/api/v1/products/%d", p.ProductID), productPayload(2)}, {"PATCH", fmt.Sprintf("/api/v1/products/%d/active", p.ProductID), `{"is_active":false}`}} {
@@ -223,7 +224,7 @@ func TestConcurrentProductUpdatesHaveConsistentAuditChain(t *testing.T) {
 			t.Fatalf("concurrent status=%d", code)
 		}
 	}
-	rows, err := r.db.Query(`SELECT MetadataJSON FROM AuditLogs WHERE Action='product.updated' AND ObjectID=? ORDER BY AuditLogID`, fmt.Sprint(p.ProductID))
+	rows, err := r.db.Query(`SELECT MetadataJSON FROM AuditLogs WHERE Action='product.updated' AND ObjectID=$1 ORDER BY AuditLogID`, fmt.Sprint(p.ProductID))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,7 +42,7 @@ func TestUserManagementAuthorizationAndValidation(t *testing.T) {
 	admin := doLogin(t, r.engine, "admin", "PasswordKuatMin12").AccessToken
 	for _, role := range []string{"sales", "owner"} {
 		seedLoginUser(t, r.db, role, "PasswordKuatMin12", true)
-		if _, err := r.db.Exec("UPDATE Users SET Role=? WHERE Username=?", role, role); err != nil {
+		if _, err := r.db.Exec("UPDATE Users SET Role=$1 WHERE Username=$2", role, role); err != nil {
 			t.Fatal(err)
 		}
 		token := doLogin(t, r.engine, role, "PasswordKuatMin12").AccessToken
@@ -107,7 +107,8 @@ func TestAccountAuditFailureRollsBack(t *testing.T) {
 	seedLoginUser(t, r.db, "target", "PasswordKuatMin12", true)
 	admin := doLogin(t, r.engine, "admin", "PasswordKuatMin12")
 	target := doLogin(t, r.engine, "target", "PasswordKuatMin12")
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_audit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT,'forced audit failure'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced audit failure'; END; $$;
+ CREATE TRIGGER fail_audit BEFORE INSERT ON AuditLogs FOR EACH ROW EXECUTE FUNCTION fail_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, accountRequest(t, r, "PATCH", "/api/v1/users/2", admin.AccessToken, `{"is_active":false}`), 500)
@@ -163,7 +164,7 @@ func TestRefreshRejectsExpiredInactiveAndChangedSession(t *testing.T) {
 			r := setupAuthRouter(t)
 			seedLoginUser(t, r.db, "admin", "PasswordKuatMin12", true)
 			login := doLogin(t, r.engine, "admin", "PasswordKuatMin12")
-			query := map[string]string{"expired": "UPDATE UserSessions SET ExpiresAt='2000-01-01T00:00:00Z'", "inactive": "UPDATE Users SET IsActive=0", "revoked": "UPDATE UserSessions SET RevokedAt=strftime('%Y-%m-%dT%H:%M:%fZ','now')"}[kind]
+			query := map[string]string{"expired": "UPDATE UserSessions SET ExpiresAt='2000-01-01T00:00:00Z'", "inactive": "UPDATE Users SET IsActive=0", "revoked": "UPDATE UserSessions SET RevokedAt=utc_text_now()"}[kind]
 			if _, err := r.db.Exec(query); err != nil {
 				t.Fatal(err)
 			}

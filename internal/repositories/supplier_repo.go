@@ -30,7 +30,7 @@ func (r *SupplierRepository) GetAllSuppliers(ctx context.Context) ([]models.Supp
 			Fax,
 			HomePage, IsActive
 		FROM Suppliers
- WHERE (? = 0 OR IsActive=1)
+ WHERE ($1 = 0 OR IsActive=1)
 	`, access.SalesScope(ctx))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching suppliers")
@@ -84,7 +84,7 @@ func (r *SupplierRepository) GetSupplierByID(ctx context.Context, id int) (model
 			Fax,
 			HomePage, IsActive
 		FROM Suppliers
-		WHERE SupplierID = ? AND (?=0 OR IsActive=1)
+		WHERE SupplierID = $1 AND ($2=0 OR IsActive=1)
 	`, id, access.SalesScope(ctx)).Scan(
 		&supplier.SupplierID,
 		&supplier.CompanyName,
@@ -127,7 +127,7 @@ func (r *SupplierRepository) GetSuppliersByProductID(ctx context.Context, produc
 			s.HomePage
 		FROM Suppliers s
 		JOIN Products p ON s.SupplierID = p.SupplierID
-		WHERE p.ProductID = ?
+		WHERE p.ProductID = $1
 	`, productID)
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching suppliers by product ID")

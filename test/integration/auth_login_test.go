@@ -2,21 +2,16 @@ package integration_test
 
 import (
 	"bytes"
-	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 
-	"northwind-api/internal/migrations"
 	"northwind-api/internal/routes"
 	"northwind-api/internal/server"
 
 	"golang.org/x/crypto/bcrypt"
-	_ "modernc.org/sqlite"
 )
 
 type testConfig struct{ environment string }
@@ -226,39 +221,6 @@ func decodeJSON(t *testing.T, payload []byte, target any) {
 	}
 }
 
-func openAuthTestDB(t *testing.T) *sql.DB {
-	t.Helper()
-
-	dbPath := filepath.Join(t.TempDir(), "auth-login-test.db")
-	db, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
-	if err != nil {
-		t.Fatalf("open test db gagal: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = db.Close()
-	})
-
-	db.SetMaxOpenConns(8)
-	if _, err := db.Exec("PRAGMA foreign_keys=ON; CREATE TABLE Employees(EmployeeID INTEGER PRIMARY KEY)"); err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	for _, name := range []string{"001_create_auth_tables.sql", "002_harden_users_and_sessions.sql", "006_create_audit_and_idempotency.sql"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err = os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := migrations.Run(context.Background(), db, dir); err != nil {
-		t.Fatal(err)
-	}
-
-	return db
-}
-
 func seedLoginUser(t *testing.T, db *sql.DB, username, password string, isActive bool) {
 	t.Helper()
 
@@ -274,7 +236,7 @@ func seedLoginUser(t *testing.T, db *sql.DB, username, password string, isActive
 
 	_, err = db.Exec(`
 		INSERT INTO Users (Username, PasswordHash, Role, IsActive, DisabledAt)
-		VALUES (?, ?, 'admin', ?, NULL)
+		VALUES ($1, $2, 'admin', $3, NULL)
 	`, username, string(hash), active)
 	if err != nil {
 		t.Fatalf("seed user gagal: %v", err)

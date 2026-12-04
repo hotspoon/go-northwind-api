@@ -23,7 +23,7 @@ func scanOrder(row orderScanner) (models.Order, error) {
 }
 func (r *OrderRepository) GetAllOrders(ctx context.Context) ([]models.Order, error) {
 	scope := access.SalesScope(ctx)
-	rows, err := r.DB.QueryContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE `+orderScope+` ORDER BY OrderID`, scope, scope)
+	rows, err := r.DB.QueryContext(ctx, bindSQL(`SELECT `+orderColumns+` FROM Orders WHERE `+orderScope+` ORDER BY OrderID`), scope, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -56,10 +56,10 @@ func (r *OrderRepository) GetOrdersPage(ctx context.Context, page, pageSize int)
 	}
 	defer tx.Rollback()
 	var total int
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM Orders WHERE `+orderScope, scope, scope).Scan(&total); err != nil {
+	if err = tx.QueryRowContext(ctx, bindSQL(`SELECT COUNT(*) FROM Orders WHERE `+orderScope), scope, scope).Scan(&total); err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE `+orderScope+` ORDER BY OrderID LIMIT ? OFFSET ?`, scope, scope, pageSize, (page-1)*pageSize)
+	rows, err := tx.QueryContext(ctx, bindSQL(`SELECT `+orderColumns+` FROM Orders WHERE `+orderScope+` ORDER BY OrderID LIMIT ? OFFSET ?`), scope, scope, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -85,11 +85,11 @@ func (r *OrderRepository) GetOrdersPage(ctx context.Context, page, pageSize int)
 }
 func (r *OrderRepository) GetOrderByID(ctx context.Context, id int) (models.Order, error) {
 	scope := access.SalesScope(ctx)
-	return scanOrder(r.DB.QueryRowContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE OrderID=? AND `+orderScope, id, scope, scope))
+	return scanOrder(r.DB.QueryRowContext(ctx, bindSQL(`SELECT `+orderColumns+` FROM Orders WHERE OrderID=? AND `+orderScope), id, scope, scope))
 }
 func (r *OrderRepository) GetOrderDetailsByOrderID(ctx context.Context, id int) ([]models.OrderDetail, error) {
 	scope := access.SalesScope(ctx)
-	rows, err := r.DB.QueryContext(ctx, `SELECT d.OrderID,d.ProductID,d.UnitPrice,d.Quantity,d.Discount FROM OrderDetails d JOIN Orders o ON o.OrderID=d.OrderID WHERE o.OrderID=? AND (?=0 OR o.SalesUserID=?) ORDER BY d.ProductID`, id, scope, scope)
+	rows, err := r.DB.QueryContext(ctx, `SELECT d.OrderID,d.ProductID,d.UnitPrice,d.Quantity,d.Discount FROM OrderDetails d JOIN Orders o ON o.OrderID=d.OrderID WHERE o.OrderID=$1 AND ($2=0 OR o.SalesUserID=$3) ORDER BY d.ProductID`, id, scope, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -114,10 +114,10 @@ func (r *OrderRepository) GetOrderDetailsByOrderID(ctx context.Context, id int) 
 	}
 	return items, nil
 }
-func validateOrderRelations(ctx context.Context, conn *sql.Conn, o *models.Order) error {
+func validateOrderRelations(ctx context.Context, conn *sql.Tx, o *models.Order) error {
 	if o.CustomerID != nil {
 		var found int
-		if err := conn.QueryRowContext(ctx, `SELECT 1 FROM Customers WHERE CustomerID=? AND IsActive=1`, *o.CustomerID).Scan(&found); err != nil {
+		if err := conn.QueryRowContext(ctx, `SELECT 1 FROM Customers WHERE CustomerID=$1 AND IsActive=1`, *o.CustomerID).Scan(&found); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrInvalidRelation
 			}
@@ -130,7 +130,7 @@ func validateOrderRelations(ctx context.Context, conn *sql.Conn, o *models.Order
 	}{{`SELECT 1 FROM Employees WHERE EmployeeID=?`, o.EmployeeID}, {`SELECT 1 FROM Shippers WHERE ShipperID=? AND IsActive=1`, o.ShipVia}} {
 		if rel.id != nil {
 			var found int
-			if err := conn.QueryRowContext(ctx, rel.query, *rel.id).Scan(&found); err != nil {
+			if err := conn.QueryRowContext(ctx, bindSQL(rel.query), *rel.id).Scan(&found); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					return ErrInvalidRelation
 				}
@@ -141,7 +141,7 @@ func validateOrderRelations(ctx context.Context, conn *sql.Conn, o *models.Order
 	return nil
 }
 func (r *OrderRepository) CreateOrder(ctx context.Context, o *models.Order) (int64, error) {
-	err := writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	err := writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		actor := access.FromContext(ctx)
 		if actor.Role != "admin" {
 			return ErrForbidden
@@ -150,11 +150,7 @@ func (r *OrderRepository) CreateOrder(ctx context.Context, o *models.Order) (int
 		if err := validateOrderRelations(ctx, conn, o); err != nil {
 			return err
 		}
-		result, err := conn.ExecContext(ctx, `INSERT INTO Orders(CustomerID,EmployeeID,OrderDate,RequiredDate,ShippedDate,ShipVia,Freight,ShipName,ShipAddress,ShipCity,ShipRegion,ShipPostalCode,ShipCountry,SalesUserID)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate, o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.SalesUserID)
-		if err != nil {
-			return err
-		}
-		o.OrderID, err = result.LastInsertId()
+		err := conn.QueryRowContext(ctx, `INSERT INTO Orders(CustomerID,EmployeeID,OrderDate,RequiredDate,ShippedDate,ShipVia,Freight,ShipName,ShipAddress,ShipCity,ShipRegion,ShipPostalCode,ShipCountry,SalesUserID)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING OrderID`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate, o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.SalesUserID).Scan(&o.OrderID)
 		if err != nil {
 			return err
 		}
@@ -163,11 +159,11 @@ func (r *OrderRepository) CreateOrder(ctx context.Context, o *models.Order) (int
 	return o.OrderID, err
 }
 func (r *OrderRepository) UpdateOrder(ctx context.Context, o *models.Order) error {
-	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	return writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		if access.FromContext(ctx).Role != "admin" {
 			return ErrForbidden
 		}
-		before, err := scanOrder(conn.QueryRowContext(ctx, `SELECT `+orderColumns+` FROM Orders WHERE OrderID=?`, o.OrderID))
+		before, err := scanOrder(conn.QueryRowContext(ctx, bindSQL(`SELECT `+orderColumns+` FROM Orders WHERE OrderID=?`), o.OrderID))
 		if err != nil {
 			return err
 		}
@@ -178,7 +174,7 @@ func (r *OrderRepository) UpdateOrder(ctx context.Context, o *models.Order) erro
 		if err = validateOrderRelations(ctx, conn, o); err != nil {
 			return err
 		}
-		_, err = conn.ExecContext(ctx, `UPDATE Orders SET CustomerID=?,EmployeeID=?,OrderDate=?,RequiredDate=?,ShippedDate=?,ShipVia=?,Freight=?,ShipName=?,ShipAddress=?,ShipCity=?,ShipRegion=?,ShipPostalCode=?,ShipCountry=? WHERE OrderID=?`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate, o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.OrderID)
+		_, err = conn.ExecContext(ctx, `UPDATE Orders SET CustomerID=$1,EmployeeID=$2,OrderDate=$3,RequiredDate=$4,ShippedDate=$5,ShipVia=$6,Freight=$7,ShipName=$8,ShipAddress=$9,ShipCity=$10,ShipRegion=$11,ShipPostalCode=$12,ShipCountry=$13 WHERE OrderID=$14`, o.CustomerID, o.EmployeeID, o.OrderDate, o.RequiredDate, o.ShippedDate, o.ShipVia, o.Freight, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipRegion, o.ShipPostalCode, o.ShipCountry, o.OrderID)
 		if err != nil {
 			return err
 		}
@@ -187,7 +183,7 @@ func (r *OrderRepository) UpdateOrder(ctx context.Context, o *models.Order) erro
 }
 func (r *OrderRepository) DeleteOrder(context.Context, int) error { return ErrForbidden }
 func (r *OrderRepository) AssignOwner(ctx context.Context, id, salesID int64) error {
-	return writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	return writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		if access.FromContext(ctx).Role != "admin" {
 			return ErrForbidden
 		}
@@ -195,10 +191,10 @@ func (r *OrderRepository) AssignOwner(ctx context.Context, id, salesID int64) er
 			return err
 		}
 		var before *int64
-		if err := conn.QueryRowContext(ctx, `SELECT SalesUserID FROM Orders WHERE OrderID=?`, id).Scan(&before); err != nil {
+		if err := conn.QueryRowContext(ctx, `SELECT SalesUserID FROM Orders WHERE OrderID=$1`, id).Scan(&before); err != nil {
 			return err
 		}
-		if _, err := conn.ExecContext(ctx, `UPDATE Orders SET SalesUserID=? WHERE OrderID=?`, salesID, id); err != nil {
+		if _, err := conn.ExecContext(ctx, `UPDATE Orders SET SalesUserID=$1 WHERE OrderID=$2`, salesID, id); err != nil {
 			return err
 		}
 		return businessAudit(ctx, conn, "legacy_order.owner_changed", "legacy_order", strconv.FormatInt(id, 10), before, salesID)

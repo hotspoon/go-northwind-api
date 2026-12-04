@@ -10,7 +10,7 @@ import (
 type InventoryRepository struct{ DB *sql.DB }
 
 func (r *InventoryRepository) List(ctx context.Context, active, low *bool, limit, offset int) ([]models.InventoryItem, error) {
-	rows, err := r.DB.QueryContext(ctx, `
+	rows, err := r.DB.QueryContext(ctx, bindSQL(`
   WITH stock AS (
    SELECT p.ProductID, COALESCE(p.ProductName,'') AS name, (`+productActive+`) AS active,
     b.ProductID IS NOT NULL AS ready, b.PhysicalQty, b.ReservedQty,
@@ -18,8 +18,8 @@ func (r *InventoryRepository) List(ctx context.Context, active, low *bool, limit
    FROM Products p LEFT JOIN InventoryBalances b ON b.ProductID=p.ProductID
   )
   SELECT ProductID,name,active,ready,PhysicalQty,ReservedQty,available,minimum,available<=minimum
-  FROM stock WHERE (?1 IS NULL OR active=?1) AND (?2 IS NULL OR (available<=minimum)=?2)
-  ORDER BY ProductID LIMIT ?3 OFFSET ?4`, active, low, limit, offset)
+  FROM stock WHERE (?1::boolean IS NULL OR active=?1) AND (?2::boolean IS NULL OR (available<=minimum)=?2)
+  ORDER BY ProductID LIMIT ?3 OFFSET ?4`), active, low, limit, offset)
 	if err != nil {
 		return nil, err
 	}
