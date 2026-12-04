@@ -61,6 +61,8 @@ API Go/Gin untuk Sistem Operasional Distributor internal. Branch ini memakai Pos
 
 ## Pekerjaan berikutnya
 
+Deployment Vercel berhasil memvalidasi skema Neon, lalu berhenti saat membuka `app.log` pada filesystem read-only. Logger production sekarang memakai stdout tanpa membuka file. Perlu deploy ulang dari branch yang memuat perbaikan dan verifikasi `/healthz` di Vercel.
+
 Kredensial lokal, database SQLite lokal, dan artefak `tmp` dikecualikan dari Git. Simpan sumber SQLite dan snapshot pemulihan secara terpisah dari checkout baru.
 
 Pada 4 Desember 2026, koneksi Neon berhasil di Wi-Fi kantor setelah pengguna mengaktifkan Cloudflare One Client. API memberi HTTP 200 untuk `/healthz` dan HTTP 401 sesuai harapan saat login dengan akun fiktif. Login dengan akun hasil migrasi masih perlu diuji dengan kredensial pengguna.

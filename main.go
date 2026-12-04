@@ -31,7 +31,7 @@ import (
 
 func main() {
 	// 1) Load env
-	if err := godotenv.Load(); err != nil {
+	if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
 		log.Warn().Msg(".env tidak dapat dimuat, menggunakan environment proses")
 	}
 
@@ -59,15 +59,17 @@ func main() {
 	}
 	log.Info().Msg("skema PostgreSQL siap")
 
-	logFile, err := logging.InitLogger("app.log")
-	if err != nil {
-		log.Fatal().Err(err).Msg("failed to init logger")
+	logPath := ""
+	if cfg.Env() != "production" {
+		logPath = "app.log"
 	}
-	defer func() {
-		if err := logFile.Close(); err != nil {
-			log.Error().Err(err).Msg("closing log file")
-		}
-	}()
+	if logFile := logging.InitLogger(logPath); logFile != nil {
+		defer func() {
+			if err := logFile.Close(); err != nil {
+				log.Error().Err(err).Msg("closing log file")
+			}
+		}()
+	}
 
 	// 3) Build engine
 	if v := os.Getenv("GIN_MODE"); v != "" {
