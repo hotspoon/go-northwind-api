@@ -60,19 +60,12 @@ definitions:
     - unit_name
     - unit_price_rp
     type: object
-  handlers.RefreshRequest:
-    properties:
-      refresh_token:
-        type: string
-    type: object
   handlers.TokenResponse:
     properties:
       access_token:
         type: string
       expires_in:
         type: integer
-      refresh_token:
-        type: string
       token_type:
         type: string
     type: object
@@ -1026,7 +1019,7 @@ paths:
       consumes:
       - application/json
       description: Login dengan username dan password. Mengembalikan access token
-        dan refresh token.
+        dan mengatur cookie refresh HttpOnly.
       parameters:
       - description: Payload login
         in: body
@@ -1034,6 +1027,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/handlers.LoginRequest'
+      - description: Wajib untuk browser, gunakan nilai 1
+        in: header
+        name: X-Session-Request
+        type: string
       produces:
       - application/json
       responses:
@@ -1049,6 +1046,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1058,16 +1059,13 @@ paths:
       - Auth
   /api/v1/auth/logout:
     post:
-      consumes:
-      - application/json
-      description: Mencabut refresh token sesi saat ini.
+      description: Mencabut refresh token sesi saat ini dan menghapus cookie.
       parameters:
-      - description: Payload refresh token
-        in: body
-        name: request
+      - description: Gunakan nilai 1
+        in: header
+        name: X-Session-Request
         required: true
-        schema:
-          $ref: '#/definitions/handlers.RefreshRequest'
+        type: string
       produces:
       - application/json
       responses:
@@ -1075,8 +1073,8 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.SuccessResponse'
-        "400":
-          description: Bad Request
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/models.ErrorResponse'
         "500":
@@ -1111,17 +1109,13 @@ paths:
       - Auth
   /api/v1/auth/refresh:
     post:
-      consumes:
-      - application/json
-      description: Tukar refresh token valid menjadi access token baru dan refresh
-        token baru.
+      description: Rotasi cookie refresh HttpOnly dan kembalikan access token baru.
       parameters:
-      - description: Payload refresh token
-        in: body
-        name: request
+      - description: Gunakan nilai 1
+        in: header
+        name: X-Session-Request
         required: true
-        schema:
-          $ref: '#/definitions/handlers.RefreshRequest'
+        type: string
       produces:
       - application/json
       responses:
@@ -1129,12 +1123,12 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/handlers.TokenResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/models.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/models.ErrorResponse'
         "500":

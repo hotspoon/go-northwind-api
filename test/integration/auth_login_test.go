@@ -45,8 +45,13 @@ func TestLoginSuccess(t *testing.T) {
 	if loginResp.AccessToken == "" {
 		t.Fatal("access_token kosong")
 	}
-	if loginResp.RefreshToken == "" {
-		t.Fatal("refresh_token kosong")
+	if loginResp.RefreshToken != "" {
+		t.Fatal("refresh token leaked in response JSON")
+	}
+	cookie := refreshCookie(t, resp)
+	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode ||
+		cookie.Domain != "" || cookie.Path != "/api/v1/auth" || cookie.MaxAge != 604800 {
+		t.Fatal("incorrect refresh cookie attributes")
 	}
 	if loginResp.TokenType != "Bearer" {
 		t.Fatalf("token_type = %q, mau = %q", loginResp.TokenType, "Bearer")
@@ -62,25 +67,21 @@ func TestRefreshSuccessAndOldTokenRejected(t *testing.T) {
 
 	loginResp := doLogin(t, r.engine, "admin", "PasswordKuatMin12")
 
-	refreshResp := postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{
-		"refresh_token": loginResp.RefreshToken,
-	})
+	refreshResp := postSession(t, r.engine, "refresh", loginResp.RefreshToken)
 	if refreshResp.Code != http.StatusOK {
 		t.Fatalf("status refresh = %d, mau = %d; body=%s", refreshResp.Code, http.StatusOK, refreshResp.Body.String())
 	}
 
 	var rotated tokenResp
 	decodeJSON(t, refreshResp.Body.Bytes(), &rotated)
-	if rotated.AccessToken == "" || rotated.RefreshToken == "" {
-		t.Fatalf("response refresh tidak lengkap: %+v", rotated)
+	if rotated.AccessToken == "" || rotated.RefreshToken != "" {
+		t.Fatal("unexpected refresh response fields")
 	}
-	if rotated.RefreshToken == loginResp.RefreshToken {
+	if refreshCookie(t, refreshResp).Value == loginResp.RefreshToken {
 		t.Fatal("refresh token tidak berotasi")
 	}
 
-	oldRefreshResp := postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{
-		"refresh_token": loginResp.RefreshToken,
-	})
+	oldRefreshResp := postSession(t, r.engine, "refresh", loginResp.RefreshToken)
 	if oldRefreshResp.Code != http.StatusUnauthorized {
 		t.Fatalf("old refresh status = %d, mau = %d; body=%s", oldRefreshResp.Code, http.StatusUnauthorized, oldRefreshResp.Body.String())
 	}
@@ -92,16 +93,15 @@ func TestLogoutRevokesRefreshToken(t *testing.T) {
 
 	loginResp := doLogin(t, r.engine, "admin", "PasswordKuatMin12")
 
-	logoutResp := postJSON(t, r.engine, "/api/v1/auth/logout", map[string]string{
-		"refresh_token": loginResp.RefreshToken,
-	})
+	logoutResp := postSession(t, r.engine, "logout", loginResp.RefreshToken)
 	if logoutResp.Code != http.StatusOK {
 		t.Fatalf("status logout = %d, mau = %d; body=%s", logoutResp.Code, http.StatusOK, logoutResp.Body.String())
 	}
 
-	refreshResp := postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{
-		"refresh_token": loginResp.RefreshToken,
-	})
+	if cookie := refreshCookie(t, logoutResp); cookie.MaxAge != -1 {
+		t.Fatal("logout did not clear refresh cookie")
+	}
+	refreshResp := postSession(t, r.engine, "refresh", loginResp.RefreshToken)
 	if refreshResp.Code != http.StatusUnauthorized {
 		t.Fatalf("status refresh setelah logout = %d, mau = %d; body=%s", refreshResp.Code, http.StatusUnauthorized, refreshResp.Body.String())
 	}
@@ -196,7 +196,33 @@ func doLogin(t *testing.T, r http.Handler, username, password string) tokenResp 
 
 	var out tokenResp
 	decodeJSON(t, resp.Body.Bytes(), &out)
+	out.RefreshToken = refreshCookie(t, resp).Value
 	return out
+}
+
+func refreshCookie(t *testing.T, resp *httptest.ResponseRecorder) *http.Cookie {
+	t.Helper()
+	for _, cookie := range resp.Result().Cookies() {
+		if cookie.Name == "alur_refresh" {
+			return cookie
+		}
+	}
+	t.Fatal("missing refresh cookie")
+	return nil
+}
+
+func sessionRequest(action, token string) *http.Request {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/"+action, nil)
+	req.Header.Set("X-Session-Request", "1")
+	req.AddCookie(&http.Cookie{Name: "alur_refresh", Value: token})
+	return req
+}
+
+func postSession(t *testing.T, r http.Handler, action, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	resp := httptest.NewRecorder()
+	r.ServeHTTP(resp, sessionRequest(action, token))
+	return resp
 }
 
 func postJSON(t *testing.T, r http.Handler, path string, payload any) *httptest.ResponseRecorder {
