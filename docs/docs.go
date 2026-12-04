@@ -120,7 +120,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/login": {
             "post": {
-                "description": "Login dengan username dan password. Mengembalikan access token dan refresh token.",
+                "description": "Login dengan username dan password. Mengembalikan access token dan mengatur cookie refresh HttpOnly.",
                 "consumes": [
                     "application/json"
                 ],
@@ -140,6 +140,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/handlers.LoginRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Wajib untuk browser, gunakan nilai 1",
+                        "name": "X-Session-Request",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -161,6 +167,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -172,10 +184,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/logout": {
             "post": {
-                "description": "Mencabut refresh token sesi saat ini.",
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Mencabut refresh token sesi saat ini dan menghapus cookie.",
                 "produces": [
                     "application/json"
                 ],
@@ -185,13 +194,11 @@ const docTemplate = `{
                 "summary": "Logout sesi",
                 "parameters": [
                     {
-                        "description": "Payload refresh token",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.RefreshRequest"
-                        }
+                        "type": "string",
+                        "description": "Gunakan nilai 1",
+                        "name": "X-Session-Request",
+                        "in": "header",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -201,8 +208,8 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.SuccessResponse"
                         }
                     },
-                    "400": {
-                        "description": "Bad Request",
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -255,10 +262,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/refresh": {
             "post": {
-                "description": "Tukar refresh token valid menjadi access token baru dan refresh token baru.",
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Rotasi cookie refresh HttpOnly dan kembalikan access token baru.",
                 "produces": [
                     "application/json"
                 ],
@@ -268,13 +272,11 @@ const docTemplate = `{
                 "summary": "Perpanjang sesi",
                 "parameters": [
                     {
-                        "description": "Payload refresh token",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.RefreshRequest"
-                        }
+                        "type": "string",
+                        "description": "Gunakan nilai 1",
+                        "name": "X-Session-Request",
+                        "in": "header",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -284,14 +286,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/handlers.TokenResponse"
                         }
                     },
-                    "400": {
-                        "description": "Bad Request",
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized",
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/models.ErrorResponse"
                         }
@@ -5211,14 +5213,6 @@ const docTemplate = `{
                 }
             }
         },
-        "handlers.RefreshRequest": {
-            "type": "object",
-            "properties": {
-                "refresh_token": {
-                    "type": "string"
-                }
-            }
-        },
         "handlers.TokenResponse": {
             "type": "object",
             "properties": {
@@ -5227,9 +5221,6 @@ const docTemplate = `{
                 },
                 "expires_in": {
                     "type": "integer"
-                },
-                "refresh_token": {
-                    "type": "string"
                 },
                 "token_type": {
                     "type": "string"

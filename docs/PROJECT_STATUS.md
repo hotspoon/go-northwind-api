@@ -1,6 +1,6 @@
 # Status proyek
 
-Terakhir diperbarui 3 Desember 2026.
+Terakhir diperbarui 4 Desember 2026.
 
 ## Mulai dari sini
 
@@ -18,6 +18,7 @@ API Go/Gin untuk Sistem Operasional Distributor internal. Branch ini memakai Pos
 
 ## Kondisi terverifikasi
 
+- API login, refresh, dan logout memakai cookie refresh HttpOnly dengan guard request sesi. Lihat [kontrak auth](AUTH_API.md) untuk deploy satu origin dan login ulang. Tes Go memeriksa atribut dan penghapusan cookie serta penolakan request lintas origin. UAT browser dan pengujian sesi dengan PostgreSQL terpisah masih terbuka.
 - Akun dan sesi tersedia. Middleware memeriksa akun aktif dan role terkini. Manajemen akun khusus admin. Pemilik hanya baca. Sales dibatasi ke katalog dan pelanggan aktif, perubahan pelanggan tanggung jawabnya, serta pesanan sendiri dan ringkasannya.
 - Master produk mendukung satuan, harga jual integer rupiah, batas stok minimum, validasi kategori/supplier aktif, dan aktivasi/nonaktivasi. Saldo MVP hanya baca dari API produk. Perubahan produk dan audit atomik. Admin mengisi harga rupiah produk legacy secara manual.
 - Tahap 1 selesai. Admin dapat mengubah status pelanggan, kategori, supplier, dan kurir lewat `PATCH /:id/active` pada masing-masing resource. Create/update memvalidasi nama dan menyimpan audit secara atomik. Pengulangan status tidak menambah audit.

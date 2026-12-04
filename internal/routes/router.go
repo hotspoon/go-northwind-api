@@ -55,13 +55,15 @@ func Register(e *gin.Engine, d Deps) {
 	// Versioned API group
 	api := e.Group("/api/" + d.Config.APIVer())
 	authHandler := &handlers.AuthHandler{
-		Users:     &repositories.UserRepository{DB: d.DB},
-		JWTSecret: []byte(d.JWTSecret),
+		Users:        &repositories.UserRepository{DB: d.DB},
+		JWTSecret:    []byte(d.JWTSecret),
+		CookiePath:   api.BasePath() + "/auth",
+		SecureCookie: d.Config.Env() != "development",
 	}
 
-	api.POST("/auth/login", authHandler.Login)
-	api.POST("/auth/refresh", authHandler.Refresh)
-	api.POST("/auth/logout", authHandler.Logout)
+	api.POST("/auth/login", middleware.SessionRequest(false), authHandler.Login)
+	api.POST("/auth/refresh", middleware.SessionRequest(true), authHandler.Refresh)
+	api.POST("/auth/logout", middleware.SessionRequest(true), authHandler.Logout)
 	authenticated := middleware.AuthMiddlewareJWT(authHandler.Users, []byte(d.JWTSecret))
 	api.GET("/auth/me", authenticated, authHandler.Me)
 	protected := api.Group("", authenticated, middleware.BusinessPolicy(d.DB))

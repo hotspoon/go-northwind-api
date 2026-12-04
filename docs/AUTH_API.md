@@ -6,10 +6,16 @@ Di Swagger UI (`/swagger/index.html`, khusus non-production), cukup tempel nilai
 
 ## Sesi
 
-- `POST /api/v1/auth/login`: `username`, `password`; respons `access_token`, `refresh_token`, `token_type`, `expires_in` (900 detik). Refresh session berlaku 7 hari.
-- `POST /api/v1/auth/refresh`: `refresh_token`; mengembalikan pasangan token baru dan memperpanjang masa refresh session 7 hari. Token lama hanya dapat ditukar sekali; kondisi akun aktif, sesi belum dicabut, dan belum kedaluwarsa diperiksa kembali saat update atomik.
-- `POST /api/v1/auth/logout`: `refresh_token`; mencabut refresh session, respons 200 termasuk jika token sudah tidak berlaku. Access token tetap berlaku hingga kedaluwarsa selama akun aktif, sesuai cakupan logout FRD.
+- `POST /api/v1/auth/login` menerima JSON `username` dan `password`. Respons berisi `access_token`, `token_type`, dan `expires_in` (900 detik), serta mengirim cookie refresh yang berlaku 7 hari.
+- `POST /api/v1/auth/refresh` membaca cookie tanpa body, mengembalikan access token baru, dan merotasi cookie untuk 7 hari berikutnya. Update atomik hanya menerima token lama sekali dan memeriksa kembali akun aktif serta sesi yang masih valid. Cookie yang tidak valid menghasilkan HTTP 401.
+- `POST /api/v1/auth/logout` membaca cookie tanpa body, mencabut sesi refresh, dan menghapus cookie. Respons 200 juga berlaku jika cookie kosong atau sesi sudah tidak valid. Access token tetap berlaku hingga kedaluwarsa selama akun aktif, sesuai cakupan logout FRD.
 - `GET /api/v1/auth/me`: profil akun aktif (`user_id`, `username`, `role`).
+
+Cookie `alur_refresh` memakai `HttpOnly`, `SameSite=Strict`, dan path `/api/<versi>/auth`. Atribut `Secure` aktif di luar development, termasuk saat TLS diterminasi reverse proxy. Jalankan frontend dan API dari origin yang sama dan gunakan HTTPS di produksi.
+
+Kirim header `X-Session-Request: 1` untuk login dari browser serta semua request refresh dan logout. Browser harus mengirim request sesi dari origin aplikasi. Klien CLI dapat memakai cookie jar untuk menyimpan cookie. Respons auth tidak boleh disimpan cache.
+
+Deploy frontend dan API versi ini bersamaan. Klien yang menyimpan refresh token dari respons JSON perlu login ulang dan memakai kontrak cookie.
 
 Login gagal tidak membedakan akun tidak ada, nonaktif, dan password salah. Refresh token disimpan sebagai SHA-256, password sebagai bcrypt; keduanya tidak dikembalikan dalam profil atau audit.
 

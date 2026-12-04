@@ -2,7 +2,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -92,9 +91,9 @@ func TestDisableAccountRevokesAccessAndSessions(t *testing.T) {
 		expectStatus(t, accountRequest(t, r, "GET", path, target.AccessToken, ""), 401)
 	}
 	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/login", map[string]string{"username": "target", "password": "PasswordKuatMin12"}), 401)
-	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{"refresh_token": target.RefreshToken}), 401)
+	expectStatus(t, postSession(t, r.engine, "refresh", target.RefreshToken), 401)
 	expectStatus(t, accountRequest(t, r, "PATCH", "/api/v1/users/2", admin.AccessToken, `{"is_active":true,"role":"owner"}`), 200)
-	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{"refresh_token": target.RefreshToken}), 401)
+	expectStatus(t, postSession(t, r.engine, "refresh", target.RefreshToken), 401)
 	var count int
 	if err := r.db.QueryRow("SELECT COUNT(*) FROM AuditLogs WHERE ActorUserID=1 AND ObjectID='2' AND Action='user.updated'").Scan(&count); err != nil || count != 2 {
 		t.Fatalf("audit=%d err=%v", count, err)
@@ -113,7 +112,7 @@ func TestAccountAuditFailureRollsBack(t *testing.T) {
 	}
 	expectStatus(t, accountRequest(t, r, "PATCH", "/api/v1/users/2", admin.AccessToken, `{"is_active":false}`), 500)
 	expectStatus(t, accountRequest(t, r, "GET", "/api/v1/auth/me", target.AccessToken, ""), 200)
-	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{"refresh_token": target.RefreshToken}), 200)
+	expectStatus(t, postSession(t, r.engine, "refresh", target.RefreshToken), 200)
 	expectStatus(t, accountRequest(t, r, "POST", "/api/v1/users", admin.AccessToken, `{"username":"rollback","password":"PasswordKuatMin12","role":"sales"}`), 500)
 	var count int
 	if err := r.db.QueryRow("SELECT COUNT(*) FROM Users WHERE Username='rollback'").Scan(&count); err != nil || count != 0 {
@@ -134,9 +133,8 @@ func TestRefreshConcurrentSingleWinner(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			body, _ := json.Marshal(map[string]string{"refresh_token": login.RefreshToken})
-			req := httptest.NewRequest("POST", "/api/v1/auth/refresh", strings.NewReader(string(body)))
-			req.Header.Set("Content-Type", "application/json")
+
+			req := sessionRequest("refresh", login.RefreshToken)
 			out := httptest.NewRecorder()
 			r.engine.ServeHTTP(out, req)
 			codes <- out.Code
@@ -168,7 +166,7 @@ func TestRefreshRejectsExpiredInactiveAndChangedSession(t *testing.T) {
 			if _, err := r.db.Exec(query); err != nil {
 				t.Fatal(err)
 			}
-			expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{"refresh_token": login.RefreshToken}), 401)
+			expectStatus(t, postSession(t, r.engine, "refresh", login.RefreshToken), 401)
 			// Simulasi perubahan sesudah lookup: operasi rotasi harus mengecek ulang seluruh kondisi.
 			var old string
 			if err := r.db.QueryRow("SELECT RefreshTokenHash FROM UserSessions").Scan(&old); err != nil {
@@ -197,7 +195,7 @@ func TestInvalidAccessTokens(t *testing.T) {
 		expectStatus(t, accountRequest(t, r, "GET", "/api/v1/auth/me", token, ""), 401)
 	}
 	expectStatus(t, accountRequest(t, r, "GET", "/api/v1/auth/me", "fake", ""), 401)
-	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{"refresh_token": "fake"}), 401)
+	expectStatus(t, postSession(t, r.engine, "refresh", "fake"), 401)
 }
 
 func TestConcurrentAccountCreation(t *testing.T) {
@@ -291,7 +289,7 @@ func TestRoleAndPasswordChanges(t *testing.T) {
 	target := doLogin(t, r.engine, "target", "PasswordKuatMin12")
 	expectStatus(t, accountRequest(t, r, "PATCH", "/api/v1/users/2", admin.AccessToken, `{"role":"sales","password":"NewPasswordMin12"}`), 200)
 	expectStatus(t, accountRequest(t, r, "GET", "/api/v1/users", target.AccessToken, ""), 403)
-	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/refresh", map[string]string{"refresh_token": target.RefreshToken}), 401)
+	expectStatus(t, postSession(t, r.engine, "refresh", target.RefreshToken), 401)
 	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/login", map[string]string{"username": "target", "password": "PasswordKuatMin12"}), 401)
 	expectStatus(t, postJSON(t, r.engine, "/api/v1/auth/login", map[string]string{"username": "target", "password": "NewPasswordMin12"}), 200)
 }

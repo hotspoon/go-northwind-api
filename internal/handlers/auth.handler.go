@@ -24,13 +24,16 @@ import (
 )
 
 const (
-	accessTokenTTL  = 15 * time.Minute
-	refreshTokenTTL = 7 * 24 * time.Hour
+	accessTokenTTL    = 15 * time.Minute
+	refreshTokenTTL   = 7 * 24 * time.Hour
+	refreshCookieName = "alur_refresh"
 )
 
 type AuthHandler struct {
-	Users     *repositories.UserRepository
-	JWTSecret []byte
+	Users        *repositories.UserRepository
+	JWTSecret    []byte
+	CookiePath   string
+	SecureCookie bool
 }
 
 type LoginRequest struct {
@@ -38,15 +41,11 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
-type RefreshRequest struct {
-	RefreshToken string `json:"refresh_token"`
-}
-
 type TokenResponse struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int    `json:"expires_in"`
+	AccessToken string `json:"access_token"`
+
+	TokenType string `json:"token_type"`
+	ExpiresIn int    `json:"expires_in"`
 }
 
 type MeResponse struct {
@@ -57,13 +56,15 @@ type MeResponse struct {
 
 // Login godoc
 // @Summary Login pengguna
-// @Description Login dengan username dan password. Mengembalikan access token dan refresh token.
+// @Description Login dengan username dan password. Mengembalikan access token dan mengatur cookie refresh HttpOnly.
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param request body handlers.LoginRequest true "Payload login"
+// @Param X-Session-Request header string false "Wajib untuk browser, gunakan nilai 1"
 // @Success 200 {object} handlers.TokenResponse
 // @Failure 400 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Failure 401 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/auth/login [post]
@@ -134,37 +135,30 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	c.Header("Cache-Control", "no-store")
+	h.setRefreshCookie(c, refreshToken, int(refreshTokenTTL.Seconds()))
 	c.JSON(http.StatusOK, TokenResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-		TokenType:    "Bearer",
-		ExpiresIn:    int(accessTokenTTL.Seconds()),
+		AccessToken: accessToken,
+
+		TokenType: "Bearer",
+		ExpiresIn: int(accessTokenTTL.Seconds()),
 	})
 }
 
 // Refresh godoc
 // @Summary Perpanjang sesi
-// @Description Tukar refresh token valid menjadi access token baru dan refresh token baru.
+// @Description Rotasi cookie refresh HttpOnly dan kembalikan access token baru.
 // @Tags Auth
-// @Accept json
 // @Produce json
-// @Param request body handlers.RefreshRequest true "Payload refresh token"
+// @Param X-Session-Request header string true "Gunakan nilai 1"
 // @Success 200 {object} handlers.TokenResponse
-// @Failure 400 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Failure 401 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/auth/refresh [post]
 func (h *AuthHandler) Refresh(c *gin.Context) {
-	var req RefreshRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid request"})
-		return
-	}
-
-	refreshToken := strings.TrimSpace(req.RefreshToken)
-	if refreshToken == "" || len(refreshToken) > 512 {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid request"})
+	refreshToken, err := c.Cookie(refreshCookieName)
+	if err != nil || refreshToken == "" || len(refreshToken) > 512 {
+		c.JSON(http.StatusUnauthorized, models.ErrorResponse{Error: "invalid refresh token"})
 		return
 	}
 
@@ -217,40 +211,34 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 		return
 	}
 
-	c.Header("Cache-Control", "no-store")
+	h.setRefreshCookie(c, newRefreshToken, int(refreshTokenTTL.Seconds()))
 	c.JSON(http.StatusOK, TokenResponse{
-		AccessToken:  accessToken,
-		RefreshToken: newRefreshToken,
-		TokenType:    "Bearer",
-		ExpiresIn:    int(accessTokenTTL.Seconds()),
+		AccessToken: accessToken,
+
+		TokenType: "Bearer",
+		ExpiresIn: int(accessTokenTTL.Seconds()),
 	})
 }
 
 // Logout godoc
 // @Summary Logout sesi
-// @Description Mencabut refresh token sesi saat ini.
+// @Description Mencabut refresh token sesi saat ini dan menghapus cookie.
 // @Tags Auth
-// @Accept json
 // @Produce json
-// @Param request body handlers.RefreshRequest true "Payload refresh token"
+// @Param X-Session-Request header string true "Gunakan nilai 1"
 // @Success 200 {object} models.SuccessResponse
-// @Failure 400 {object} models.ErrorResponse
+// @Failure 403 {object} models.ErrorResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
-	var req RefreshRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid request"})
+	refreshToken, err := c.Cookie(refreshCookieName)
+	if err != nil || refreshToken == "" || len(refreshToken) > 512 {
+		h.setRefreshCookie(c, "", -1)
+		c.JSON(http.StatusOK, models.SuccessResponse{Message: "logged out"})
 		return
 	}
 
-	refreshToken := strings.TrimSpace(req.RefreshToken)
-	if refreshToken == "" || len(refreshToken) > 512 {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid request"})
-		return
-	}
-
-	err := h.Users.RevokeSessionByRefreshTokenHash(
+	err = h.Users.RevokeSessionByRefreshTokenHash(
 		c.Request.Context(),
 		hashRefreshToken(refreshToken),
 		"logout",
@@ -261,6 +249,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 		return
 	}
 
+	h.setRefreshCookie(c, "", -1)
 	c.JSON(http.StatusOK, models.SuccessResponse{Message: "logged out"})
 }
 
@@ -296,6 +285,14 @@ func (h *AuthHandler) signAccessToken(userID int64, now time.Time) (string, erro
 	}
 
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(h.JWTSecret)
+}
+
+func (h *AuthHandler) setRefreshCookie(c *gin.Context, value string, maxAge int) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: refreshCookieName, Value: value, Path: h.CookiePath,
+		MaxAge: maxAge, HttpOnly: true, Secure: h.SecureCookie || c.Request.TLS != nil,
+		SameSite: http.SameSiteStrictMode,
+	})
 }
 
 func hashRefreshToken(token string) string {
