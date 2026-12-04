@@ -1,10 +1,10 @@
 # Status proyek
 
-Terakhir diperbarui 1 Desember 2026.
+Terakhir diperbarui 3 Desember 2026.
 
 ## Mulai dari sini
 
-API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bekerja, baca status ini, pilih satu rujukan sesuai tugas, lalu verifikasi route, kode, dan tes yang terkait. FRD menetapkan perilaku target dan status ini merangkum implementasi yang terverifikasi.
+API Go/Gin untuk Sistem Operasional Distributor internal. Branch ini memakai PostgreSQL untuk runtime. SQLite versi 009 tetap menjadi sumber migrasi dan arsip. FRD menetapkan perilaku target dan status ini merangkum implementasi yang terverifikasi.
 
 | Kebutuhan | Rujukan |
 | --- | --- |
@@ -52,10 +52,17 @@ API Go/Gin/SQLite untuk Sistem Operasional Distributor internal. Untuk mulai bek
 - Tahap 1 terverifikasi pada SQLite sementara melalui tes role, validasi, dan rollback audit. `go test ./...`, `go vet ./...`, dan regenerasi Swagger lulus. Skema yang ada sudah mendukung perubahan ini.
 
 - Pensiun API Northwind terverifikasi lewat tes HTTP 404, pemeriksaan Swagger hasil regenerasi, `go test ./...`, dan `go vet ./...`.
-- API dan runner harus memakai `DB_PATH` yang sama. `tmp/dev-migrations.db` sudah dimigrasi sampai 009. Startup memvalidasi skema. Runner menerapkan transaksi per migrasi dan memverifikasi checksum. Gunakan DB sementara untuk tes mutasi dan migrasi.
+- API dan runner PostgreSQL memakai `DB_PATH_NEON`. Startup memeriksa skema dan checksum. Pada 3 Desember 2026, impor final ke Neon selesai. Importer mencocokkan isi 626.893 baris di 28 tabel sebelum commit dan mencabut sesi lama. Backup SQLite dan binary pemulihan ada di `tmp/neon-rollback`.
+- Smoke test Neon di localhost berhasil untuk health dan pembacaan terautentikasi pesanan historis dan MVP, stok, serta laporan bulanan. Kunci JWT di konfigurasi lokal sudah dirotasi dan token bertanda tangan lama ditolak. Login dengan kata sandi diuji di database latihan. Panduan pengalihan dan pemulihan ada di [panduan migrasi Neon](MIGRASI_NEON.md).
+- Verifikasi PostgreSQL lokal lulus untuk `go test ./...` dan `go vet ./...`. Simulasi kegagalan impor saat menyalin tabel terakhir mengembalikan target ke skema kosong. Smoke test untuk health, login, pesanan historis dan MVP, stok, serta laporan penjualan bulanan menghasilkan HTTP 200.
 - Verifikasi implementasi master produk terakhir mencakup `go test ./...`, `go vet ./...`, dan regenerasi Swagger. Migrasi 009 diuji pada SQLite sementara sebelum diterapkan di development.
-- Air terakhir merespons `/healthz` dan Swagger dengan HTTP 200. Instance yang dijalankan agen kemudian dihentikan agar pengguna bisa menjalankan Air dari Warp. Perintah dan konfigurasi ada di [README](../README.md).
+- Air mengecualikan `tmp` dari generator Swagger agar salinan kode rollback tidak menduplikasi route. Swagger sudah diregenerasi. `go build ./...`, `go test ./...`, dan `go vet ./...` lulus. Air Windows memberi HTTP 200 untuk health dan Swagger dengan PostgreSQL latihan. Percobaan startup ke Neon kali ini mencapai tahap koneksi PostgreSQL, lalu koneksi terputus dari lingkungan ini.
+- Startup memeriksa ulang koneksi PostgreSQL hingga tiga percobaan jika terjadi gangguan jaringan. Log menampilkan kategori gangguan atau SQLSTATE tanpa URL koneksi. Tes login lulus pada PostgreSQL latihan. Pemeriksaan Neon pada 3 Desember masih menemukan koneksi terputus ketika memulai sesi PostgreSQL.
 
 ## Pekerjaan berikutnya
 
-Implementasi backend sampai Tahap 5. Laporan laba menunggu sumber harga modal dan metode biaya. Frontend dan deployment berada di luar checklist implementasi API ini.
+Kredensial lokal, database SQLite lokal, dan artefak `tmp` dikecualikan dari Git. Simpan sumber SQLite dan snapshot pemulihan secara terpisah dari checkout baru.
+
+Pada 4 Desember 2026, koneksi Neon berhasil di Wi-Fi kantor setelah pengguna mengaktifkan Cloudflare One Client. API memberi HTTP 200 untuk `/healthz` dan HTTP 401 sesuai harapan saat login dengan akun fiktif. Login dengan akun hasil migrasi masih perlu diuji dengan kredensial pengguna.
+
+Laporan laba menunggu sumber harga modal dan metode biaya. Frontend dan hosting API berada di luar checklist implementasi API ini.

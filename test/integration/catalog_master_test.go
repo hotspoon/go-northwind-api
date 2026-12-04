@@ -25,7 +25,7 @@ func TestCatalogMasterWrites(t *testing.T) {
 			request("admin", "POST", base, body(" "), 400)
 			request("admin", "POST", base, body("Tahap Satu"), 201)
 			var id int64
-			if err := r.db.QueryRow("SELECT "+tc.key+" FROM "+tc.table+" WHERE "+tc.nameColumn+"=?", "Tahap Satu").Scan(&id); err != nil {
+			if err := r.db.QueryRow("SELECT "+tc.key+" FROM "+tc.table+" WHERE "+tc.nameColumn+"=$1", "Tahap Satu").Scan(&id); err != nil {
 				t.Fatal(err)
 			}
 			path := fmt.Sprintf("%s/%d", base, id)
@@ -46,18 +46,19 @@ func TestCatalogMasterWrites(t *testing.T) {
 			request("sales1", "GET", path, "", 200)
 			for _, action := range []string{"master.created", "master.updated", "master.deactivated", "master.activated"} {
 				var count int
-				if err := r.db.QueryRow("SELECT COUNT(*) FROM AuditLogs WHERE ObjectType=? AND ObjectID=? AND Action=?", tc.table, fmt.Sprint(id), action).Scan(&count); err != nil || count != 1 {
+				if err := r.db.QueryRow("SELECT COUNT(*) FROM AuditLogs WHERE ObjectType=$1 AND ObjectID=$2 AND Action=$3", tc.table, fmt.Sprint(id), action).Scan(&count); err != nil || count != 1 {
 					t.Fatalf("%s count=%d err=%v", action, count, err)
 				}
 			}
-			if _, err := r.db.Exec(`CREATE TRIGGER fail_catalog_audit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT,'audit unavailable'); END`); err != nil {
+			if _, err := r.db.Exec(`CREATE FUNCTION fail_catalog_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END; $$;
+ CREATE TRIGGER fail_catalog_audit BEFORE INSERT ON AuditLogs FOR EACH ROW EXECUTE FUNCTION fail_catalog_audit()`); err != nil {
 				t.Fatal(err)
 			}
 			request("admin", "POST", base, body("Rollback Create"), 500)
 			request("admin", "PUT", path, body("Rollback Update"), 500)
 			request("admin", "PATCH", path+"/active", `{"is_active":false}`, 500)
 			var count int
-			if err := r.db.QueryRow("SELECT COUNT(*) FROM "+tc.table+" WHERE "+tc.nameColumn+"=?", "Rollback Create").Scan(&count); err != nil || count != 0 {
+			if err := r.db.QueryRow("SELECT COUNT(*) FROM "+tc.table+" WHERE "+tc.nameColumn+"=$1", "Rollback Create").Scan(&count); err != nil || count != 0 {
 				t.Fatalf("count=%d err=%v", count, err)
 			}
 			got := request("sales1", "GET", path, "", 200)

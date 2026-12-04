@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 
 	"northwind-api/internal/access"
@@ -24,7 +26,7 @@ type AdjustmentRepository struct{ DB *sql.DB }
 
 func (r *AdjustmentRepository) List(ctx context.Context, limit, offset int) ([]models.AdjustmentSummary, error) {
 	rows, err := r.DB.QueryContext(ctx, `SELECT StockAdjustmentID,AdjustmentRefNo,AdjustmentDate,Reason,SourceReceiptID,CreatedByUserID,CreatedAt
- FROM StockAdjustments ORDER BY AdjustmentDate DESC, StockAdjustmentID DESC LIMIT ? OFFSET ?`, limit, offset)
+ FROM StockAdjustments ORDER BY AdjustmentDate DESC, StockAdjustmentID DESC LIMIT $1 OFFSET $2`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -52,9 +54,9 @@ func (r *AdjustmentRepository) Create(ctx context.Context, key string, input mod
 	hash := fmt.Sprintf("%x", sha256.Sum256(payload))
 	scope := "stock-adjustments:create:" + strconv.FormatInt(actor.ID, 10)
 	var body json.RawMessage
-	err = writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	err = writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		var previousHash, previousBody string
-		err := conn.QueryRowContext(ctx, "SELECT PayloadHash,ResponseBody FROM IdempotencyKeys WHERE Scope=? AND Key=?", scope, key).Scan(&previousHash, &previousBody)
+		err := conn.QueryRowContext(ctx, "SELECT PayloadHash,ResponseBody FROM IdempotencyKeys WHERE Scope=$1 AND Key=$2", scope, key).Scan(&previousHash, &previousBody)
 		if err == nil {
 			if previousHash != hash {
 				return ErrAdjustmentConflict
@@ -68,7 +70,7 @@ func (r *AdjustmentRepository) Create(ctx context.Context, key string, input mod
 		if input.SourceReceiptID != nil {
 			for _, item := range input.Items {
 				var exists bool
-				err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM StockReceiptItems WHERE StockReceiptID=? AND ProductID=?)", *input.SourceReceiptID, item.ProductID).Scan(&exists)
+				err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM StockReceiptItems WHERE StockReceiptID=$1 AND ProductID=$2)", *input.SourceReceiptID, item.ProductID).Scan(&exists)
 				if err != nil {
 					return err
 				}
@@ -81,7 +83,7 @@ func (r *AdjustmentRepository) Create(ctx context.Context, key string, input mod
 			Reference: input.Reference, Date: input.Date, Reason: input.Reason, SourceReceiptID: input.SourceReceiptID, ActorID: actor.ID,
 		}, Items: input.Items}
 		err = conn.QueryRowContext(ctx, `INSERT INTO StockAdjustments(AdjustmentRefNo,AdjustmentDate,Reason,SourceReceiptID,CreatedByUserID)
-   VALUES(?,?,?,?,?) ON CONFLICT(AdjustmentRefNo) DO NOTHING RETURNING StockAdjustmentID,CreatedAt`,
+   VALUES($1,$2,$3,$4,$5) ON CONFLICT(AdjustmentRefNo) DO NOTHING RETURNING StockAdjustmentID,CreatedAt`,
 			input.Reference, input.Date, input.Reason, input.SourceReceiptID, actor.ID).Scan(&adjustment.ID, &adjustment.CreatedAt)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrAdjustmentConflict
@@ -89,7 +91,9 @@ func (r *AdjustmentRepository) Create(ctx context.Context, key string, input mod
 		if err != nil {
 			return err
 		}
-		for _, item := range input.Items {
+		items := slices.Clone(input.Items)
+		slices.SortFunc(items, func(a, b models.AdjustmentItem) int { return cmp.Compare(a.ProductID, b.ProductID) })
+		for _, item := range items {
 			if err := adjustItem(ctx, conn, adjustment, item); err != nil {
 				return err
 			}
@@ -101,7 +105,7 @@ func (r *AdjustmentRepository) Create(ctx context.Context, key string, input mod
 		if err != nil {
 			return err
 		}
-		_, err = conn.ExecContext(ctx, `INSERT INTO IdempotencyKeys(Scope,Key,PayloadHash,ResponseCode,ResponseBody) VALUES(?,?,?,201,?)`, scope, key, hash, string(body))
+		_, err = conn.ExecContext(ctx, `INSERT INTO IdempotencyKeys(Scope,Key,PayloadHash,ResponseCode,ResponseBody) VALUES($1,$2,$3,201,$4)`, scope, key, hash, string(body))
 		return err
 	})
 	if err != nil {
@@ -110,12 +114,12 @@ func (r *AdjustmentRepository) Create(ctx context.Context, key string, input mod
 	return body, nil
 }
 
-func adjustItem(ctx context.Context, conn *sql.Conn, adjustment models.AdjustmentResult, item models.AdjustmentItem) error {
+func adjustItem(ctx context.Context, conn *sql.Tx, adjustment models.AdjustmentResult, item models.AdjustmentItem) error {
 	var physical, reserved, version int64
-	err := conn.QueryRowContext(ctx, `SELECT b.PhysicalQty,b.ReservedQty,b.Version FROM Products p LEFT JOIN InventoryBalances b ON b.ProductID=p.ProductID WHERE p.ProductID=? AND b.ProductID IS NOT NULL`, item.ProductID).Scan(&physical, &reserved, &version)
+	err := conn.QueryRowContext(ctx, `SELECT b.PhysicalQty,b.ReservedQty,b.Version FROM Products p JOIN InventoryBalances b ON b.ProductID=p.ProductID WHERE p.ProductID=$1 FOR UPDATE OF b`, item.ProductID).Scan(&physical, &reserved, &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		var exists bool
-		if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM Products WHERE ProductID=?)", item.ProductID).Scan(&exists); err != nil {
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM Products WHERE ProductID=$1)", item.ProductID).Scan(&exists); err != nil {
 			return err
 		}
 		if !exists {
@@ -130,10 +134,10 @@ func adjustItem(ctx context.Context, conn *sql.Conn, adjustment models.Adjustmen
 		return ErrAdjustmentStock
 	}
 	next := physical + item.DeltaQty
-	if _, err := conn.ExecContext(ctx, `UPDATE InventoryBalances SET PhysicalQty=?,Version=Version+1,UpdatedAt=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE ProductID=?`, next, item.ProductID); err != nil {
+	if _, err := conn.ExecContext(ctx, `UPDATE InventoryBalances SET PhysicalQty=$1,Version=Version+1,UpdatedAt=utc_text_now() WHERE ProductID=$2`, next, item.ProductID); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, "INSERT INTO StockAdjustmentItems(StockAdjustmentID,ProductID,DeltaQty) VALUES(?,?,?)", adjustment.ID, item.ProductID, item.DeltaQty); err != nil {
+	if _, err := conn.ExecContext(ctx, "INSERT INTO StockAdjustmentItems(StockAdjustmentID,ProductID,DeltaQty) VALUES($1,$2,$3)", adjustment.ID, item.ProductID, item.DeltaQty); err != nil {
 		return err
 	}
 	kind := "ADJUSTMENT_PLUS"
@@ -141,6 +145,6 @@ func adjustItem(ctx context.Context, conn *sql.Conn, adjustment models.Adjustmen
 		kind = "ADJUSTMENT_MINUS"
 	}
 	_, err = conn.ExecContext(ctx, `INSERT INTO InventoryMutations(ProductID,MutationType,DeltaPhysicalQty,DeltaReservedQty,PhysicalAfter,ReservedAfter,ReferenceType,ReferenceID,Note,ActorUserID)
- VALUES(?,?,?,0,?,?,'StockAdjustment',?,?,?)`, item.ProductID, kind, item.DeltaQty, next, reserved, strconv.FormatInt(adjustment.ID, 10), adjustment.Reason, adjustment.ActorID)
+ VALUES($1,$2,$3,0,$4,$5,'StockAdjustment',$6,$7,$8)`, item.ProductID, kind, item.DeltaQty, next, reserved, strconv.FormatInt(adjustment.ID, 10), adjustment.Reason, adjustment.ActorID)
 	return err
 }

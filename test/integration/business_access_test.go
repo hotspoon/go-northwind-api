@@ -1,13 +1,9 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
-	"northwind-api/internal/migrations"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -21,38 +17,21 @@ func setupBusiness(t *testing.T) businessRuntime {
 	t.Helper()
 	r := setupAuthRouter(t)
 	_, err := r.db.Exec(`
- CREATE TABLE Customers(CustomerID TEXT PRIMARY KEY,CompanyName TEXT,ContactName TEXT,ContactTitle TEXT,Address TEXT,City TEXT,Region TEXT,PostalCode TEXT,Country TEXT,Phone TEXT,Fax TEXT);
- CREATE TABLE Categories(CategoryID INTEGER PRIMARY KEY,CategoryName TEXT,Description TEXT,Picture BLOB);
- CREATE TABLE Suppliers(SupplierID INTEGER PRIMARY KEY,CompanyName TEXT,ContactName TEXT,ContactTitle TEXT,Address TEXT,City TEXT,Region TEXT,PostalCode TEXT,Country TEXT,Phone TEXT,Fax TEXT,HomePage TEXT);
- CREATE TABLE Shippers(ShipperID INTEGER PRIMARY KEY,CompanyName TEXT,Phone TEXT);
- CREATE TABLE Products(ProductID INTEGER PRIMARY KEY,ProductName TEXT,SupplierID INTEGER,CategoryID INTEGER,QuantityPerUnit TEXT,UnitPrice NUMERIC,UnitsInStock INTEGER,UnitsOnOrder INTEGER,ReorderLevel INTEGER,Discontinued TEXT);
- CREATE TABLE Orders(OrderID INTEGER PRIMARY KEY,CustomerID TEXT,EmployeeID INTEGER,OrderDate TEXT,RequiredDate TEXT,ShippedDate TEXT,ShipVia INTEGER,Freight NUMERIC,ShipName TEXT,ShipAddress TEXT,ShipCity TEXT,ShipRegion TEXT,ShipPostalCode TEXT,ShipCountry TEXT);
- CREATE TABLE OrderDetails(OrderID INTEGER,ProductID INTEGER,UnitPrice NUMERIC,Quantity INTEGER,Discount REAL);
  INSERT INTO Customers(CustomerID,CompanyName) VALUES('legacy','Legacy'),('other','Other'),('own','Own');
  INSERT INTO Orders(OrderID,CustomerID)VALUES(1,'own'),(2,'other'),(3,'legacy');
- INSERT INTO OrderDetails VALUES(1,1,100,1,0),(2,2,200,2,0),(3,3,300,3,0);
+
  INSERT INTO Categories VALUES(1,'Active','',NULL),(2,'Inactive','',NULL);
  INSERT INTO Suppliers VALUES(1,'Active','','','','','','','','','',''),(2,'Inactive','','','','','','','','','','');
  INSERT INTO Shippers VALUES(1,'Active',''),(2,'Inactive','');
- INSERT INTO Products VALUES(1,'Active',1,1,'unit',100,5,0,0,'0'),(2,'Inactive',2,2,'unit',100,5,0,0,'1'),(3,'Active with inactive relations',2,2,'unit',100,5,0,0,'0');
+ INSERT INTO Products (ProductID,ProductName,SupplierID,CategoryID,QuantityPerUnit,UnitPrice,UnitsInStock,UnitsOnOrder,ReorderLevel,Discontinued) VALUES(1,'Active',1,1,'unit',100,5,0,0,'0'),(2,'Inactive',2,2,'unit',100,5,0,0,'1'),(3,'Active with inactive relations',2,2,'unit',100,5,0,0,'0');
+ INSERT INTO OrderDetails VALUES(1,1,100,1,0),(2,2,200,2,0),(3,3,300,3,0);
+ SELECT setval(pg_get_serial_sequence('Categories','categoryid'),2),
+	setval(pg_get_serial_sequence('Suppliers','supplierid'),2),
+	setval(pg_get_serial_sequence('Shippers','shipperid'),2),
+	setval(pg_get_serial_sequence('Orders','orderid'),3),
+	setval(pg_get_serial_sequence('Products','productid'),3);
  `)
 	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	for _, name := range []string{"003_create_sales_orders.sql", "004_create_inventory_core.sql", "005_create_stock_receipts_and_adjustments.sql", "008_business_access_scope.sql", "009_product_master_mvp.sql"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err = os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err = migrations.Run(context.Background(), r.db, dir); err != nil {
-		t.Fatal(err)
-	}
-	if err = migrations.Run(context.Background(), r.db, dir); err != nil {
 		t.Fatal(err)
 	}
 	tokens := map[string]string{}
@@ -62,7 +41,7 @@ func setupBusiness(t *testing.T) businessRuntime {
 		if strings.HasPrefix(name, "sales") {
 			role = "sales"
 		}
-		if _, err = r.db.Exec("UPDATE Users SET Role=? WHERE Username=?", role, name); err != nil {
+		if _, err = r.db.Exec("UPDATE Users SET Role=$1 WHERE Username=$2", role, name); err != nil {
 			t.Fatal(err)
 		}
 		tokens[name] = doLogin(t, r.engine, name, "PasswordKuatMin12").AccessToken
@@ -195,7 +174,8 @@ func TestOwnerAssignmentAuditAndRollback(t *testing.T) {
 	if err := json.Unmarshal([]byte(metadata), &change); err != nil || change["before"] != float64(2) || change["after"] != float64(3) {
 		t.Fatal(metadata, err)
 	}
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_business_audit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT,'audit unavailable');END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_business_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END; $$;
+ CREATE TRIGGER fail_business_audit BEFORE INSERT ON AuditLogs FOR EACH ROW EXECUTE FUNCTION fail_business_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	for _, op := range []struct{ method, path, body string }{{"PATCH", "/api/v1/orders/1/owner", `{"sales_user_id":2}`}, {"PUT", "/api/v1/customers/own", `{"company_name":"Rollback","sales_user_id":3}`}, {"POST", "/api/v1/customers", `{"company_name":"Rollback new"}`}, {"DELETE", "/api/v1/products/1", ""}} {
@@ -236,7 +216,7 @@ func TestCompletedSalesSummaryScopeDatesAndIntegerMoney(t *testing.T) {
 		if row.status == "Completed" {
 			completed = "2026-11-23T12:00:00Z"
 		}
-		_, err := r.db.Exec(`INSERT INTO SalesOrders(OrderNumber,CustomerID,SalesUserID,Status,CustomerNameSnapshot,ShipNameSnapshot,ShipAddressSnapshot,ShipCitySnapshot,ShipCountrySnapshot,OrderDate,RequiredDate,ConfirmedAt,ShippedAt,CompletedAt,ShipperID,ItemsSubtotalRp,ItemsDiscountRp,ShippingCostRp,GrandTotalRp,CreatedByUserID,UpdatedByUserID)VALUES(?,'own',?,?,'Name','Name','Address','City','ID','2026-11-01','2026-11-23',?,?,?,1,?,?,99999,99999,1,1)`, row.number, row.owner, row.status, confirmed, shipped, completed, row.subtotal, row.discount)
+		_, err := r.db.Exec(`INSERT INTO SalesOrders(OrderNumber,CustomerID,SalesUserID,Status,CustomerNameSnapshot,ShipNameSnapshot,ShipAddressSnapshot,ShipCitySnapshot,ShipCountrySnapshot,OrderDate,RequiredDate,ConfirmedAt,ShippedAt,CompletedAt,ShipperID,ItemsSubtotalRp,ItemsDiscountRp,ShippingCostRp,GrandTotalRp,CreatedByUserID,UpdatedByUserID)VALUES($1,'own',$2,$3,'Name','Name','Address','City','ID','2026-11-01','2026-11-23',$4,$5,$6,1,$7,$8,99999,99999,1,1)`, row.number, row.owner, row.status, confirmed, shipped, completed, row.subtotal, row.discount)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,7 +269,7 @@ func TestMasterDeactivationPreservesHistory(t *testing.T) {
 		expectStatus(t, accountRequest(t, r.authTestRuntime, "DELETE", "/api/v1/"+row.resource+"/"+id, r.tokens["sales1"], ""), 403)
 		expectStatus(t, accountRequest(t, r.authTestRuntime, "DELETE", "/api/v1/"+row.resource+"/"+id, r.tokens["admin"], ""), 200)
 		var count int
-		if err := r.db.QueryRow("SELECT COUNT(*) FROM "+row.table+" WHERE "+row.key+"=?", id).Scan(&count); err != nil || count != 1 {
+		if err := r.db.QueryRow("SELECT COUNT(*) FROM "+row.table+" WHERE "+row.key+"=$1", id).Scan(&count); err != nil || count != 1 {
 			t.Fatal("history removed", row.table, err)
 		}
 		expectStatus(t, accountRequest(t, r.authTestRuntime, "GET", "/api/v1/"+row.resource+"/"+id, r.tokens["sales1"], ""), 404)
@@ -306,7 +286,7 @@ func TestLegacyOrderCreationUsesAuthenticatedOwner(t *testing.T) {
 	}
 	decodeJSON(t, out.Body.Bytes(), &created)
 	var owner int64
-	if err := r.db.QueryRow("SELECT SalesUserID FROM Orders WHERE OrderID=?", created.ID).Scan(&owner); err != nil || owner != 1 {
+	if err := r.db.QueryRow("SELECT SalesUserID FROM Orders WHERE OrderID=$1", created.ID).Scan(&owner); err != nil || owner != 1 {
 		t.Fatal("spoofed owner", err)
 	}
 	expectStatus(t, accountRequest(t, r.authTestRuntime, "PUT", fmt.Sprintf("/api/v1/orders/%d", created.ID), r.tokens["admin"], `{"customer_id":"own","sales_user_id":3}`), 403)

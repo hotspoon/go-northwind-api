@@ -15,12 +15,13 @@ func TestCustomerStatusActivation(t *testing.T) {
 	set("admin", `{"is_active":null}`, 400)
 	set("admin", `{"is_active":false}`, 200)
 	expectStatus(t, accountRequest(t, r.authTestRuntime, "GET", "/api/v1/customers/own", r.tokens["sales1"], ""), 404)
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_activation BEFORE INSERT ON AuditLogs WHEN NEW.Action='customer.activated' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_activation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END; $$;
+ CREATE TRIGGER fail_activation BEFORE INSERT ON AuditLogs FOR EACH ROW WHEN (NEW.Action='customer.activated') EXECUTE FUNCTION fail_activation()`); err != nil {
 		t.Fatal(err)
 	}
 	set("admin", `{"is_active":true}`, 500)
 	expectStatus(t, accountRequest(t, r.authTestRuntime, "GET", "/api/v1/customers/own", r.tokens["sales1"], ""), 404)
-	if _, err := r.db.Exec("DROP TRIGGER fail_activation"); err != nil {
+	if _, err := r.db.Exec("DROP TRIGGER fail_activation ON AuditLogs"); err != nil {
 		t.Fatal(err)
 	}
 	set("admin", `{"is_active":true}`, 200)

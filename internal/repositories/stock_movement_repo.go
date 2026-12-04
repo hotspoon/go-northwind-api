@@ -25,12 +25,12 @@ func (r *StockMovementRepository) List(ctx context.Context, filter StockMovement
   m.ReferenceType,m.ReferenceID,m.Note,m.ActorUserID,m.CreatedAt
  FROM InventoryMutations m
  JOIN Products p ON p.ProductID=m.ProductID
- WHERE (?1 IS NULL OR m.ProductID=?1)
-   AND (?2='' OR m.MutationType=?2)
-   AND (?3='' OR date(m.CreatedAt,'+7 hours')>=?3)
-   AND (?4='' OR date(m.CreatedAt,'+7 hours')<=?4)
+ WHERE ($1::bigint IS NULL OR m.ProductID=$1)
+   AND ($2='' OR m.MutationType=$2)
+   AND ($3='' OR to_char(m.CreatedAt::timestamptz AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD')>=$3)
+   AND ($4='' OR to_char(m.CreatedAt::timestamptz AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD')<=$4)
  ORDER BY m.CreatedAt DESC, m.MutationID DESC
- LIMIT ?5 OFFSET ?6`, filter.ProductID, filter.Type, filter.DateFrom, filter.DateTo, filter.Limit, filter.Offset)
+ LIMIT $5 OFFSET $6`, filter.ProductID, filter.Type, filter.DateFrom, filter.DateTo, filter.Limit, filter.Offset)
 	if err != nil {
 		return nil, err
 	}

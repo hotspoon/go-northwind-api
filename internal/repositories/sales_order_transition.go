@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -42,9 +44,9 @@ func (r *DraftRepository) Transition(ctx context.Context, id int64, key string, 
 	hash := fmt.Sprintf("%x", sha256.Sum256(payload))
 	scope := fmt.Sprintf("sales-orders:%s:%d:%d", input.Action, id, actor.ID)
 	var body json.RawMessage
-	err = writeBusiness(ctx, r.DB, func(conn *sql.Conn) error {
+	err = writeBusiness(ctx, r.DB, func(conn *sql.Tx) error {
 		var previousHash, previousBody string
-		err := conn.QueryRowContext(ctx, "SELECT PayloadHash,ResponseBody FROM IdempotencyKeys WHERE Scope=? AND Key=?", scope, key).Scan(&previousHash, &previousBody)
+		err := conn.QueryRowContext(ctx, "SELECT PayloadHash,ResponseBody FROM IdempotencyKeys WHERE Scope=$1 AND Key=$2", scope, key).Scan(&previousHash, &previousBody)
 		if err == nil {
 			if previousHash != hash {
 				return ErrOrderTransitionConflict
@@ -53,6 +55,9 @@ func (r *DraftRepository) Transition(ctx context.Context, id int64, key string, 
 			return nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err := lockSalesOrder(ctx, conn, id); err != nil {
 			return err
 		}
 		before, err := readSalesOrder(ctx, conn, id)
@@ -68,7 +73,7 @@ func (r *DraftRepository) Transition(ctx context.Context, id int64, key string, 
 			return err
 		}
 		_, err = conn.ExecContext(ctx, `INSERT INTO SalesOrderStatusHistory(SalesOrderID,FromStatus,ToStatus,Action,Reason,ActorUserID)
- VALUES(?,?,?,?,NULLIF(?,''),?)`, id, before.Status, after.Status, input.Action, input.Reason, actor.ID)
+ VALUES($1,$2,$3,$4,NULLIF($5,''),$6)`, id, before.Status, after.Status, input.Action, input.Reason, actor.ID)
 		if err != nil {
 			return err
 		}
@@ -80,7 +85,7 @@ func (r *DraftRepository) Transition(ctx context.Context, id int64, key string, 
 		if err != nil {
 			return err
 		}
-		_, err = conn.ExecContext(ctx, "INSERT INTO IdempotencyKeys(Scope,Key,PayloadHash,ResponseCode,ResponseBody) VALUES(?,?,?,200,?)", scope, key, hash, string(body))
+		_, err = conn.ExecContext(ctx, "INSERT INTO IdempotencyKeys(Scope,Key,PayloadHash,ResponseCode,ResponseBody) VALUES($1,$2,$3,200,$4)", scope, key, hash, string(body))
 		return err
 	})
 	if err != nil {
@@ -89,7 +94,7 @@ func (r *DraftRepository) Transition(ctx context.Context, id int64, key string, 
 	return body, nil
 }
 
-func applyOrderTransition(ctx context.Context, conn *sql.Conn, before models.SalesOrderDetail, input OrderTransition, now time.Time) (models.SalesOrderDetail, error) {
+func applyOrderTransition(ctx context.Context, conn *sql.Tx, before models.SalesOrderDetail, input OrderTransition, now time.Time) (models.SalesOrderDetail, error) {
 	after := before
 	timestamp := now.Format(orderTimestamp)
 	var movement string
@@ -119,7 +124,7 @@ func applyOrderTransition(ctx context.Context, conn *sql.Conn, before models.Sal
 			return after, ErrOrderTransitionConflict
 		}
 		var active bool
-		if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM Shippers WHERE ShipperID=? AND IsActive=1)", input.ShipperID).Scan(&active); err != nil {
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM Shippers WHERE ShipperID=$1 AND IsActive=1)", input.ShipperID).Scan(&active); err != nil {
 			return after, err
 		}
 		if !active || !validOrderEvent(input.EventAt, before.ConfirmedAt, now) {
@@ -147,15 +152,19 @@ func applyOrderTransition(ctx context.Context, conn *sql.Conn, before models.Sal
 		if len(before.Items) == 0 {
 			return after, ErrOrderTransitionConflict
 		}
-		for _, item := range before.Items {
+		items := slices.Clone(before.Items)
+		slices.SortFunc(items, func(a, b models.DraftItem) int {
+			return cmp.Compare(a.ProductID, b.ProductID)
+		})
+		for _, item := range items {
 			if err := applyOrderStock(ctx, conn, before.ID, item, movement, input.Reason); err != nil {
 				return after, err
 			}
 		}
 	}
-	err := conn.QueryRowContext(ctx, `UPDATE SalesOrders SET Status=?,ConfirmedAt=?,ShippedAt=?,CompletedAt=?,CancelledAt=?,CancelReason=?,
- ShipperID=?,ShippingRefNo=?,Version=Version+1,UpdatedByUserID=?,UpdatedAt=?
- WHERE SalesOrderID=? AND Status=? AND Version=? RETURNING Version`,
+	err := conn.QueryRowContext(ctx, `UPDATE SalesOrders SET Status=$1,ConfirmedAt=$2,ShippedAt=$3,CompletedAt=$4,CancelledAt=$5,CancelReason=$6,
+ ShipperID=$7,ShippingRefNo=$8,Version=Version+1,UpdatedByUserID=$9,UpdatedAt=$10
+ WHERE SalesOrderID=$11 AND Status=$12 AND Version=$13 RETURNING Version`,
 		after.Status, after.ConfirmedAt, after.ShippedAt, after.CompletedAt, after.CancelledAt, after.CancelReason, after.ShipperID, after.ShippingRefNo,
 		access.FromContext(ctx).ID, timestamp, before.ID, before.Status, before.Version).Scan(&after.Version)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -172,16 +181,16 @@ func validOrderEvent(event time.Time, previous *string, now time.Time) bool {
 	return err == nil && !event.Before(start)
 }
 
-func validateConfirmRelations(ctx context.Context, conn *sql.Conn, order models.SalesOrderDetail) error {
+func validateConfirmRelations(ctx context.Context, conn *sql.Tx, order models.SalesOrderDetail) error {
 	var active bool
-	if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM Customers WHERE CustomerID=? AND IsActive=1)", order.CustomerID).Scan(&active); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM Customers WHERE CustomerID=$1 AND IsActive=1)", order.CustomerID).Scan(&active); err != nil {
 		return err
 	}
 	if !active {
 		return ErrOrderTransitionInput
 	}
 	for _, item := range order.Items {
-		if err := conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM Products p WHERE p.ProductID=? AND (`+productActive+`))`, item.ProductID).Scan(&active); err != nil {
+		if err := conn.QueryRowContext(ctx, bindSQL(`SELECT EXISTS(SELECT 1 FROM Products p WHERE p.ProductID=? AND (`+productActive+`))`), item.ProductID).Scan(&active); err != nil {
 			return err
 		}
 		if !active {
@@ -191,13 +200,13 @@ func validateConfirmRelations(ctx context.Context, conn *sql.Conn, order models.
 	return nil
 }
 
-func applyOrderStock(ctx context.Context, conn *sql.Conn, orderID int64, item models.DraftItem, kind, reason string) error {
+func applyOrderStock(ctx context.Context, conn *sql.Tx, orderID int64, item models.DraftItem, kind, reason string) error {
 	ref := strconv.FormatInt(orderID, 10)
 	deltaPhysical, deltaReserved := int64(0), item.Quantity
 	if kind != "ORDER_RESERVE" {
 		var reserved bool
-		err := conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM InventoryMutations WHERE ProductID=? AND MutationType='ORDER_RESERVE'
- AND ReferenceType='SalesOrder' AND ReferenceID=? AND DeltaReservedQty=?)`, item.ProductID, ref, item.Quantity).Scan(&reserved)
+		err := conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM InventoryMutations WHERE ProductID=$1 AND MutationType='ORDER_RESERVE'
+ AND ReferenceType='SalesOrder' AND ReferenceID=$2 AND DeltaReservedQty=$3)`, item.ProductID, ref, item.Quantity).Scan(&reserved)
 		if err != nil {
 			return err
 		}
@@ -210,10 +219,10 @@ func applyOrderStock(ctx context.Context, conn *sql.Conn, orderID int64, item mo
 		}
 	}
 	var physical, reserved int64
-	err := conn.QueryRowContext(ctx, `UPDATE InventoryBalances SET PhysicalQty=PhysicalQty+?1,ReservedQty=ReservedQty+?2,
- Version=Version+1,UpdatedAt=strftime('%Y-%m-%dT%H:%M:%fZ','now')
- WHERE ProductID=?3 AND Version<?4 AND
- ((?2>0 AND PhysicalQty-ReservedQty>=?2) OR (?2<0 AND ReservedQty>=-?2))
+	err := conn.QueryRowContext(ctx, `UPDATE InventoryBalances SET PhysicalQty=PhysicalQty+$1,ReservedQty=ReservedQty+$2,
+ Version=Version+1,UpdatedAt=utc_text_now()
+ WHERE ProductID=$3 AND Version<$4 AND
+ (($2::bigint>0 AND PhysicalQty-ReservedQty>=$2) OR ($2::bigint<0 AND ReservedQty>=-($2::bigint)))
  RETURNING PhysicalQty,ReservedQty`, deltaPhysical, deltaReserved, item.ProductID, int64(math.MaxInt64)).Scan(&physical, &reserved)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrOrderTransitionConflict
@@ -222,13 +231,13 @@ func applyOrderStock(ctx context.Context, conn *sql.Conn, orderID int64, item mo
 		return err
 	}
 	_, err = conn.ExecContext(ctx, `INSERT INTO InventoryMutations(ProductID,MutationType,DeltaPhysicalQty,DeltaReservedQty,PhysicalAfter,ReservedAfter,ReferenceType,ReferenceID,Note,ActorUserID)
- VALUES(?,?,?,?,?,?,'SalesOrder',?,NULLIF(?,''),?)`, item.ProductID, kind, deltaPhysical, deltaReserved, physical, reserved, ref, reason, access.FromContext(ctx).ID)
+ VALUES($1,$2,$3,$4,$5,$6,'SalesOrder',$7,NULLIF($8,''),$9)`, item.ProductID, kind, deltaPhysical, deltaReserved, physical, reserved, ref, reason, access.FromContext(ctx).ID)
 	return err
 }
 
 func readOrderHistory(ctx context.Context, db draftReader, order *models.SalesOrderDetail) error {
 	rows, err := db.QueryContext(ctx, `SELECT FromStatus,ToStatus,Action,Reason,ActorUserID,CreatedAt FROM SalesOrderStatusHistory
- WHERE SalesOrderID=? ORDER BY HistoryID`, order.ID)
+ WHERE SalesOrderID=$1 ORDER BY HistoryID`, order.ID)
 	if err != nil {
 		return err
 	}

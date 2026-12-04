@@ -6,7 +6,7 @@ tmp_dir = "tmp"
 [build]
 # 1) Jalankan swag init sebelum build
 #    -g sesuaikan dengan entry point kamu (mis. main.go atau cmd/server/main.go)
-pre_cmd = ["swag init -g main.go -o ./docs"]
+pre_cmd = ["swag init -g main.go -o ./docs --exclude ./tmp"]
 
 # 2) Build binary ke tmp/
 cmd = "go build -o tmp/main ."

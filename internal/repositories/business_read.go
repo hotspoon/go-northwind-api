@@ -25,9 +25,11 @@ type AuditRepository struct{ DB *sql.DB }
 func (r *AuditRepository) List(ctx context.Context, f AuditFilter) ([]models.AuditEntry, error) {
 	rows, err := r.DB.QueryContext(ctx, `
  SELECT AuditLogID,ActorUserID,Action,ObjectType,ObjectID,CorrelationID,COALESCE(MetadataJSON,'null'),CreatedAt
- FROM AuditLogs WHERE (?1='' OR ObjectType=?1) AND (?2='' OR ObjectID=?2) AND (?3='' OR Action=?3)
- AND (?4=0 OR ActorUserID=?4) AND (?5='' OR date(CreatedAt,'+7 hours')>=?5) AND (?6='' OR date(CreatedAt,'+7 hours')<=?6)
- ORDER BY CreatedAt DESC,AuditLogID DESC LIMIT ?7 OFFSET ?8`, f.ObjectType, f.ObjectID, f.Action, f.ActorID, f.From, f.To, f.Limit, f.Offset)
+ FROM AuditLogs WHERE ($1='' OR ObjectType=$1) AND ($2='' OR ObjectID=$2) AND ($3='' OR Action=$3)
+ AND ($4=0 OR ActorUserID=$4)
+ AND ($5='' OR to_char(CreatedAt::timestamptz AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD')>=$5)
+ AND ($6='' OR to_char(CreatedAt::timestamptz AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD')<=$6)
+ ORDER BY CreatedAt DESC,AuditLogID DESC LIMIT $7 OFFSET $8`, f.ObjectType, f.ObjectID, f.Action, f.ActorID, f.From, f.To, f.Limit, f.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -57,12 +59,12 @@ func (r *DraftRepository) List(ctx context.Context, f SalesOrderListFilter) ([]m
 	scope := access.SalesScope(ctx)
 	rows, err := r.DB.QueryContext(ctx, `
  SELECT SalesOrderID,OrderNumber,Status,Version,CustomerID,CustomerNameSnapshot,SalesUserID,OrderDate,RequiredDate,GrandTotalRp
- FROM SalesOrders WHERE (?1=0 OR SalesUserID=?1) AND (?2=0 OR SalesUserID=?2) AND (?3='' OR Status=?3)
- AND (?4='' OR instr(lower(OrderNumber),lower(?4))>0 OR instr(lower(CustomerNameSnapshot),lower(?4))>0
-      OR instr(lower(COALESCE(ShippingRefNo,'')),lower(?4))>0)
- AND (?5='' OR OrderDate>=?5) AND (?6='' OR OrderDate<=?6)
- AND (?7='' OR CustomerID=?7)
- ORDER BY OrderDate DESC,SalesOrderID DESC LIMIT ?8 OFFSET ?9`, scope, f.SalesID, f.Status, f.Search, f.From, f.To, f.CustomerID, f.Limit, f.Offset)
+ FROM SalesOrders WHERE ($1=0 OR SalesUserID=$1) AND ($2=0 OR SalesUserID=$2) AND ($3='' OR Status=$3)
+ AND ($4='' OR strpos(lower(OrderNumber),lower($4))>0 OR strpos(lower(CustomerNameSnapshot),lower($4))>0
+      OR strpos(lower(COALESCE(ShippingRefNo,'')),lower($4))>0)
+ AND ($5='' OR OrderDate>=$5) AND ($6='' OR OrderDate<=$6)
+ AND ($7='' OR CustomerID=$7)
+ ORDER BY OrderDate DESC,SalesOrderID DESC LIMIT $8 OFFSET $9`, scope, f.SalesID, f.Status, f.Search, f.From, f.To, f.CustomerID, f.Limit, f.Offset)
 	if err != nil {
 		return nil, err
 	}

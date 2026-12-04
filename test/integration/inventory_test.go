@@ -3,12 +3,10 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
-	"northwind-api/internal/migrations"
 	"northwind-api/internal/models"
+	"northwind-api/internal/postgres"
 )
 
 func TestInventoryList(t *testing.T) {
@@ -73,32 +71,19 @@ func TestInventoryList(t *testing.T) {
 	}
 }
 
-func TestInventoryOpeningMigrationReplay(t *testing.T) {
+func TestPostgresMigrationReplayPreservesInventory(t *testing.T) {
 	r := setupBusiness(t)
-	const filename = "007_seed_inventory_opening_from_products.sql"
-	data, err := os.ReadFile(filepath.Join("..", "..", "migrations", filename))
-	if err != nil {
+	if _, err := r.db.Exec(`INSERT INTO InventoryBalances(ProductID,PhysicalQty,ReservedQty) VALUES (1,10,3)`); err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, filename), data, 0600); err != nil {
+	if err := postgres.Migrate(context.Background(), r.db); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
-		if err := migrations.Run(context.Background(), r.db, dir); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var balances, events, matched int
-	if err := r.db.QueryRow(`SELECT
- (SELECT COUNT(*) FROM InventoryBalances),
- (SELECT COUNT(*) FROM InventoryMutations WHERE MutationType='OPENING'),
- (SELECT COUNT(*) FROM InventoryBalances b JOIN Products p ON p.ProductID=b.ProductID
- JOIN InventoryMutations m ON m.ProductID=b.ProductID AND m.MutationType='OPENING'
- WHERE b.PhysicalQty=p.UnitsInStock AND b.ReservedQty=0 AND m.DeltaPhysicalQty=b.PhysicalQty AND m.PhysicalAfter=b.PhysicalQty AND m.ReservedAfter=0)`).Scan(&balances, &events, &matched); err != nil {
+	var physical, reserved int
+	if err := r.db.QueryRow(`SELECT PhysicalQty,ReservedQty FROM InventoryBalances WHERE ProductID=1`).Scan(&physical, &reserved); err != nil {
 		t.Fatal(err)
 	}
-	if balances != 3 || events != 3 || matched != 3 {
-		t.Fatalf("balances=%d events=%d matched=%d", balances, events, matched)
+	if physical != 10 || reserved != 3 {
+		t.Fatalf("saldo berubah setelah migrasi ulang: %d/%d", physical, reserved)
 	}
 }

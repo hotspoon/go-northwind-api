@@ -64,7 +64,8 @@ func TestStockReceipts(t *testing.T) {
 	}
 	expectStatus(t, post("admin", "k", payload("PO-2", item)), 409)
 	expectStatus(t, post("admin", "another-key", body), 409)
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_receipt_audit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT,'audit unavailable'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_receipt_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END; $$;
+ CREATE TRIGGER fail_receipt_audit BEFORE INSERT ON AuditLogs FOR EACH ROW EXECUTE FUNCTION fail_receipt_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, post("admin", "rollback", payload("PO-2", item)), 500)

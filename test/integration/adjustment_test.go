@@ -12,7 +12,7 @@ func TestStockAdjustments(t *testing.T) {
 	r := setupBusiness(t)
 	const path = "/api/v1/stock-adjustments"
 	if _, err := r.db.Exec(`INSERT INTO InventoryBalances(ProductID,PhysicalQty,ReservedQty)VALUES(1,10,3),(2,4,0);
- INSERT INTO StockReceipts(StockReceiptID,ReceiptRefNo,SupplierID,ReceiptDate,CreatedByUserID)VALUES(1,'source',1,'2026-11-30',1);
+ INSERT INTO StockReceipts(ReceiptRefNo,SupplierID,ReceiptDate,CreatedByUserID)VALUES('source',1,'2026-11-30',1);
  INSERT INTO StockReceiptItems(StockReceiptID,ProductID,Quantity)VALUES(1,1,10)`); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,8 @@ func TestStockAdjustments(t *testing.T) {
 	}
 	invalidBatch := `{"adjustment_ref_no":"batch","adjustment_date":"2026-11-30","reason":"uji","items":[{"product_id":2,"delta_qty":1},{"product_id":1,"delta_qty":-1}]}`
 	expectStatus(t, post("admin", "batch", invalidBatch), 409)
-	if _, err := r.db.Exec(`CREATE TRIGGER fail_adjustment_audit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT,'audit unavailable'); END`); err != nil {
+	if _, err := r.db.Exec(`CREATE FUNCTION fail_adjustment_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END; $$;
+ CREATE TRIGGER fail_adjustment_audit BEFORE INSERT ON AuditLogs FOR EACH ROW EXECUTE FUNCTION fail_adjustment_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, post("admin", "audit", body("Audit", 1)), 500)
